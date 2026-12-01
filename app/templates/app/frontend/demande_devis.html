@@ -9,9 +9,6 @@
     <input type="hidden" id="selectedOption" name="selectedOption" value="{{ form.selectedOption }}">
     <input type="hidden" name="livraison" value="1">
 
-    {% if black_friday_active %}
-        {% include 'app/frontend/_black_friday.html' %}
-    {% else %}
     <section class="wizard-hero">
         <p class="hero-kicker">Demande de devis</p>
         <h1>Composez votre animation événementielle</h1>
@@ -19,7 +16,6 @@
             Choisissez vos animations, ajoutez vos options, puis recevez une proposition adaptée à votre événement.
         </p>
     </section>
-    {% endif %}
 
     <section class="wizard-progress" aria-label="Progression du formulaire">
         <div class="progress-line">
@@ -470,11 +466,6 @@
         <aside class="summary-card" aria-live="polite">
             <p class="summary-kicker">Votre demande</p>
             <h3>Résumé</h3>
-            {% if black_friday_active %}
-                <p class="hero-kicker">Black Friday · jusqu’au 30 novembre</p>
-                <p>Envoyez votre demande : nous vous proposerons une offre personnalisée par e-mail.</p>
-            {% endif %}
-
             <div class="summary-row">
                 <span>Prestation</span>
                 <strong id="summaryProducts">À choisir</strong>
@@ -1530,15 +1521,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const emptyRelatedOptions = document.getElementById("emptyRelatedOptions");
 
     let currentStep = 0;
-
-    const blackFridayStart = document.getElementById("blackFridayStart");
-    if (blackFridayStart) {
-        blackFridayStart.addEventListener("click", function () {
-            setStep(0);
-            document.getElementById("animation-choice-title").focus({preventScroll: true});
-            document.getElementById("animations").scrollIntoView({block: "start"});
-        });
-    }
 
     function getSelectedProducts() {
         return Array.from(document.querySelectorAll(".selectable-image.selected"));
