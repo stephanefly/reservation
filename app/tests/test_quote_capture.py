@@ -17,13 +17,11 @@ frontend_module = importlib.import_module('app.views.frontend_views')
 
 
 class BlackFridayBannerTests(SimpleTestCase):
-    def test_campaign_visibility_uses_paris_midnight_and_expires(self):
-        for instant, visible in [
-            (datetime(2026, 11, 24, 22, 59), False),
-            (datetime(2026, 11, 24, 23, 0), True),
-            (datetime(2026, 11, 30, 22, 59), True),
-            (datetime(2026, 11, 30, 23, 0), False),
-            (datetime(2027, 11, 26, 12, 0), False),
+    def test_black_friday_banner_is_never_displayed(self):
+        for instant in [
+            datetime(2026, 11, 25, 12, 0),
+            datetime(2026, 11, 30, 22, 59),
+            datetime(2026, 12, 1, 8, 0),
         ]:
             with self.subTest(instant=instant), patch.object(
                 frontend_module.timezone, 'now',
@@ -34,8 +32,9 @@ class BlackFridayBannerTests(SimpleTestCase):
                 response = demande_devis(request)
                 self.assertEqual(response.status_code, 200)
                 html = response.content.decode()
-                self.assertEqual('id="black-friday-title"' in html, visible)
-                self.assertEqual('Composez votre animation événementielle' in html, not visible)
+                self.assertNotIn('id="black-friday-title"', html)
+                self.assertNotIn('Black Friday · jusqu’au 30 novembre', html)
+                self.assertIn('Composez votre animation événementielle', html)
                 self.assertIn('id="monFormulaire"', html)
 
 
