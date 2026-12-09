@@ -61,7 +61,7 @@
         <tbody>
           {% for event in lst_post_event %}
           <tr data-event-id="{{ event.id }}" data-action-url="{% url 'post_presta_bulk_action' event.id %}"
-              data-post-media="{% if event.event_post_presta.collected and event.event_post_presta.sent %}ok{% else %}todo{% endif %}"
+              data-post-media="{% if event.event_post_presta.sent %}ok{% else %}todo{% endif %}"
               data-post-published="{% if event.event_post_presta.post_photo or event.event_post_presta.post_montage %}ok{% else %}todo{% endif %}"
               data-post-payment="{% if event.event_post_presta.client_paid and event.event_post_presta.members_paid %}ok{% else %}todo{% endif %}"
               data-post-review="{% if event.event_post_presta.feedback_message or event.event_post_presta.feedback_google %}ok{% else %}todo{% endif %}">
@@ -69,7 +69,7 @@
             <td class="post-summary-table__client">{{ event.client.nom }}</td>
             <td data-order="{{ event.event_details.date_evenement|date:'Y-m-d' }}">{{ event.event_details.date_evenement|date:"d/m/Y" }}</td>
             <td><span class="backend-status {% if event.status == 'Pending' %}backend-status--warning{% elif event.status == 'Sent Media' %}backend-status--success{% elif event.status == 'Post Presta' %}backend-status--purple{% elif event.status == 'Media KO' %}backend-status--danger{% endif %}">{{ event.status }}</span></td>
-            <td>{% if event.event_post_presta.collected and event.event_post_presta.sent %}<span class="backend-status backend-status--success">Envoyés</span>{% elif event.event_post_presta.collected %}<span class="backend-status backend-status--warning">À envoyer</span>{% else %}<span class="backend-status backend-status--danger">À collecter</span>{% endif %}</td>
+            <td>{% if event.event_post_presta.sent %}<span class="backend-status backend-status--success">Envoyés</span>{% elif event.event_post_presta.collected %}<span class="backend-status backend-status--warning">À envoyer</span>{% else %}<span class="backend-status backend-status--danger">En attente pCloud</span>{% endif %}</td>
             <td>{% if event.event_post_presta.feedback_message or event.event_post_presta.feedback_google %}<span class="backend-status backend-status--success">Reçu</span>{% else %}<span class="backend-status backend-status--warning">En attente</span>{% endif %}</td>
             <td>
               {% if event.event_post_presta.client_paid %}<span class="backend-status backend-status--success">Client payé</span>{% else %}<span class="backend-status backend-status--warning">Client à vérifier</span>{% endif %}
@@ -138,7 +138,7 @@
             <div class="post-workflow-heading"><span class="post-workflow-heading__index">02</span><div><h3>Collecte et envoi des médias</h3><p>Vérifiez les fichiers et le lien de livraison avant l'envoi.</p></div></div>
             <div class="post-info-grid">
               <div><span>Nom du dossier</span><strong>{{ event.event_template.directory_name|default:"Non défini" }}</strong></div>
-              <div><span>Collecte des médias</span><strong>{% if event.event_post_presta.collected %}Fait{% else %}À collecter{% endif %}</strong></div>
+              <div><span>Détection pCloud</span><strong>{% if event.event_post_presta.collected %}Médias détectés{% else %}En attente pCloud{% endif %}</strong></div>
               <div><span>Dossier local</span><strong>P:\\CLIENT-EVENT\\{{ event.event_template.directory_name }}</strong></div>
               <div><span>Accès client</span><strong>{% if event.event_post_presta.link_media_shared %}<a href="{{ event.event_post_presta.link_media_shared }}" target="_blank" rel="noopener noreferrer">Ouvrir le lien média</a>{% else %}Aucun lien{% endif %}</strong></div>
               <div><span>Envoi des médias</span><strong>{% if event.event_post_presta.sent %}Envoyé le {{ event.event_post_presta.date_media_sent|date:"d/m/Y" }}{% else %}En attente{% endif %}</strong></div>
@@ -227,14 +227,13 @@
           </section>
 
           <section class="post-workflow-block" aria-label="Publications photo et vidéo">
-            <div class="post-workflow-heading"><span class="post-workflow-heading__index">04</span><div><h3>Publications photo et vidéo</h3><p>Photos à publier, collecte des rushs et montages.</p></div></div>
+            <div class="post-workflow-heading"><span class="post-workflow-heading__index">04</span><div><h3>Publications photo et vidéo</h3><p>Photos à publier et montages.</p></div></div>
 <div class="backend-table-scroll backend-post-section">
     <table class="table table-bordered table-striped bg-white">
       <thead>
         <tr>
           <th>A poster ?</th>
           <th>Posté</th>
-          <th>Rush Collecté</th>
           <th>Montage à faire ?</th>
           <th>Montage Posté</th>
         </tr>
@@ -265,15 +264,6 @@
             {% if not event.event_post_presta.post_photo %}
               {% csrf_token %}
               <button class="ajax-btn" data-post-publication="photo" data-url="{% url 'update_post_presta_status' event.event_post_presta.id 'post_photo' %}">
-                Oui
-              </button>
-            {% else %}Fait{% endif %}
-          </td>
-
-          <td>
-            {% if not event.event_post_presta.rush_collected %}
-              {% csrf_token %}
-              <button class="ajax-btn" data-url="{% url 'update_post_presta_status' event.event_post_presta.id 'rush_collected' %}">
                 Oui
               </button>
             {% else %}Fait{% endif %}

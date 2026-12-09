@@ -7,7 +7,7 @@
         <div>
             <p class="team-page-header__eyebrow">Livraison</p>
             <h1>Suivi post-prestation</h1>
-            <p class="team-page-header__description">Centralisez la collecte des médias, des rushs et les liens de dépôt avant la livraison au client.</p>
+            <p class="team-page-header__description">Déposez les médias dans pCloud. Le CRM vérifie automatiquement leur présence.</p>
         </div>
         <span class="team-page-header__meta"><i class="fas fa-photo-video"></i> {{ lst_post_event|length }} événement{{ lst_post_event|length|pluralize }}</span>
     </header>
@@ -21,8 +21,7 @@
                     <p><i class="far fa-calendar-alt"></i> {{ event.event_details.date_evenement|date:"l d F Y" }}</p>
                 </div>
                 <div class="team-tags">
-                    {% if event.event_post_presta and event.event_post_presta.collected %}<span class="team-status team-status--success">Médias OK</span>{% else %}<span class="team-status team-status--danger">Médias à collecter</span>{% endif %}
-                    {% if event.event_post_presta and event.event_post_presta.rush_collected %}<span class="team-status team-status--success">Rushs OK</span>{% else %}<span class="team-status team-status--warning">Rushs en attente</span>{% endif %}
+                    {% if event.event_post_presta and event.event_post_presta.collected %}<span class="team-status team-status--success">Médias détectés</span>{% else %}<span class="team-status team-status--danger">En attente des médias pCloud</span>{% endif %}
                 </div>
             </header>
 
@@ -61,13 +60,6 @@
 
                     {% if not event.event_post_presta %}
                     <p class="team-comment"><i class="fas fa-exclamation-triangle"></i> Le suivi post-prestation n’est pas encore initialisé.</p>
-                    {% elif not event.event_post_presta.collected %}
-                    <form method="post" action="{% url 'media_collected' event.id %}">
-                        {% csrf_token %}
-                        <button type="submit" class="team-button team-button--success"><i class="fas fa-check"></i> Valider la collecte des médias</button>
-                    </form>
-                    {% else %}
-                    <p class="team-comment"><i class="fas fa-check-circle"></i> Les médias ont été collectés.</p>
                     {% endif %}
                 </div>
 
