@@ -44,12 +44,10 @@ def send_media_logic(event_id):
 
     if not event.event_post_presta.link_media_shared:
         event.event_post_presta.link_media_shared = get_pcloud_link_event_folder(folder_data)
-        event.event_post_presta.save()
+        event.event_post_presta.save(update_fields=["link_media_shared"])
 
     send_mail_event(event, 'send_media')
 
     find_pcloud_empty_folder(folder_data)
-    event.event_post_presta.sent = True
-    event.event_post_presta.save()
     event.status = 'Sent Media'
-    event.save()
+    event.save(update_fields=["status", "history_status"])

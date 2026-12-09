@@ -12,7 +12,6 @@ from typing import Optional
 from ..models import Event, EventPostPrestation
 from app.module.mail.send_mail_event import send_mail_event
 from app.module.mail.post_presta_publication import send_post_presta_publication_mail
-from ..module.cloud.send_media import send_media_logic
 
 # ------------------- Actions email / statut d’event -------------------
 
@@ -145,12 +144,86 @@ def resend_publication_notification(request, post_presta_id):
 
 
 
+POST_PRESTA_STATUSES = ('Post Presta', 'Sent Media', 'Pending', 'Media KO')
+BULK_PAYMENT_FIELDS = {
+    'client_paid': 'client_paid',
+    'members_paid': 'members_paid',
+    'sold_ok': 'sold_ok',
+}
+
+
+@require_POST
+@login_required
+def post_presta_bulk_action(request, event_id):
+    """Traite un dossier sélectionné. Chaque réponse est indépendante du reste du lot."""
+    action = request.POST.get('action')
+    if action not in {*BULK_PAYMENT_FIELDS, 'finish', 'media', 'review'}:
+        return JsonResponse({'ok': False, 'message': 'Action inconnue.'}, status=400)
+
+    with transaction.atomic():
+        event = Event.objects.select_for_update().filter(
+            pk=event_id, signer_at__isnull=False, status__in=POST_PRESTA_STATUSES,
+        ).first()
+        if event is None:
+            return JsonResponse({'ok': True, 'skipped': True, 'message': 'Dossier hors suivi.'})
+
+        if action == 'finish':
+            if event.status == 'Pending':
+                return JsonResponse({'ok': True, 'skipped': True, 'message': 'Envoi des médias en cours.'})
+            event.status = 'Presta FINI'
+            event.save(update_fields=['status', 'history_status'])
+            return JsonResponse({'ok': True})
+
+        post = event.event_post_presta
+        if post is None:
+            return JsonResponse({'ok': False, 'message': 'Suivi post-prestation manquant.'}, status=409)
+
+        if action == 'media':
+            if event.status == 'Pending' or event.status == 'Sent Media' or post.sent:
+                return JsonResponse({'ok': True, 'skipped': True, 'message': 'Médias déjà envoyés ou en attente d’envoi.'})
+            if not post.collected or not event.event_template or not event.event_template.directory_name:
+                return JsonResponse({'ok': False, 'message': 'Collecte ou dossier média manquant.'}, status=409)
+            event.status = 'Pending'
+            event.save(update_fields=['status', 'history_status'])
+
+        elif action == 'review':
+            if post.feedback_message or post.feedback_google:
+                return JsonResponse({'ok': True, 'skipped': True, 'message': 'Avis déjà reçu.'})
+            try:
+                send_mail_event(event, 'relance_avis')
+            except Exception:
+                logger.exception('Relance avis non confirmée pour la prestation %s', event_id)
+                return JsonResponse({
+                    'ok': False, 'message': 'Envoi non confirmé. Consultez le journal e-mail.',
+                }, status=502)
+
+        else:
+            field = BULK_PAYMENT_FIELDS[action]
+            # Ne pas réécrire les montants d’une équipe déjà marquée payée.
+            update_fields = [field]
+            if getattr(post, field):
+                return JsonResponse({'ok': True, 'skipped': True, 'message': 'Déjà enregistré.'})
+            if action == 'members_paid':
+                try:
+                    salary = int(request.POST.get('salary_total', ''))
+                    if not 0 <= salary <= 2147483647:
+                        raise ValueError
+                except ValueError:
+                    return JsonResponse({'ok': False, 'message': 'Total équipe invalide.'}, status=400)
+                post.membre_salary = salary
+                update_fields.append('membre_salary')
+            setattr(post, field, True)
+            post.save(update_fields=update_fields)
+
+    return JsonResponse({'ok': True})
+
+
 # ------------------- Page principale -------------------
 
 def post_presta(request):
     lst_post_event = (
         Event.objects
-        .filter(signer_at__isnull=False, status__in=['Post Presta', 'Sent Media', 'Pending', 'Media KO'])
+        .filter(signer_at__isnull=False, status__in=POST_PRESTA_STATUSES)
         .select_related(
             'client', 'event_details', 'event_product', 'event_option',
             'event_acompte', 'event_template', 'event_post_presta'

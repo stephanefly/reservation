@@ -36,10 +36,10 @@ def send_mail_event(event, mail_type):
     result = submit(delivery, msg, copies=copy_mail + [settings.MAIL_BCC])
     if mail_type == 'send_media':
         event.event_post_presta.sent = True
-        event.event_post_presta.save()
+        event.event_post_presta.save(update_fields=["sent", "date_media_sent"])
     elif mail_type == 'relance_avis':
         event.client.nb_relance_avis = (event.client.nb_relance_avis or 0) + 1
-        event.client.save()
+        event.client.save(update_fields=["nb_relance_avis"])
     return result
 
 def complete_mail_with_file_to_send(event, file_to_send):
