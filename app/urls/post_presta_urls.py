@@ -2,10 +2,12 @@ from django.urls import path
 from ..views import (post_presta, presta_fini, update_post_presta_status, relance_avis_client, send_media,
                      mark_client_unpaid, mark_client_paid, mark_members_unpaid, mark_members_paid, mark_sold_not_ok,
                      mark_sold_ok,
-                     mark_charge, update_post_presta_commentaire, resend_publication_notification)
+                     mark_charge, update_post_presta_commentaire, resend_publication_notification,
+                     post_presta_bulk_action)
 
 urlpatterns = [
     path('', post_presta, name='post_presta'),
+    path('actions/<int:event_id>/', post_presta_bulk_action, name='post_presta_bulk_action'),
     path('presta_fini/<int:event_id>/', presta_fini, name='presta_fini'),
     path('<int:post_presta_id>/<str:action>/', update_post_presta_status, name='update_post_presta_status'),
     path('relance/<int:event_id>/', relance_avis_client, name='relance_avis_client'),

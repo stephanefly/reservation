@@ -1,12 +1,16 @@
 """Tests de la synthèse post-prestation (sans accès à la base de production)."""
 
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import patch
 import importlib
 
 from django.http import HttpRequest
 from django.template.loader import get_template
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.utils import timezone
+
+from app.models import Client, Event, EventDetails, EventPostPrestation, EventTemplate
 
 post_views = importlib.import_module("app.views.post_presta_views")
 
@@ -88,3 +92,59 @@ class PostPrestaDashboardTests(SimpleTestCase):
 
     def test_template_compiles(self):
         self.assertIsNotNone(get_template("app/backend/post_presta.html"))
+
+
+class PostPrestaBulkActionTests(TestCase):
+    def setUp(self):
+        self.event = Event.objects.create(
+            client=Client.objects.create(nom="Test", mail="test@example.com"),
+            event_details=EventDetails.objects.create(
+                date_evenement=date(2026, 12, 1), code_postal_evenement=75001,
+            ),
+            event_template=EventTemplate.objects.create(directory_name="Test"),
+            event_post_presta=EventPostPrestation.objects.create(client_paid=False),
+            prix_brut=350, signer_at=timezone.now(), status="Post Presta",
+        )
+
+    def apply(self, action, **data):
+        request = RequestFactory().post("/", {"action": action, **data})
+        request.user = SimpleNamespace(is_authenticated=True)
+        return post_views.post_presta_bulk_action(request, self.event.pk)
+
+    def test_media_requires_collection_and_is_queued_only_once(self):
+        self.assertEqual(self.apply("media").status_code, 409)
+        post = self.event.event_post_presta
+        post.collected = True
+        post.save(update_fields=["collected"])
+
+        self.assertEqual(self.apply("media").status_code, 200)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.status, "Pending")
+        self.assertFalse(self.event.event_post_presta.sent)
+        self.assertIn(b'"skipped": true', self.apply("media").content)
+        self.assertIn(b'"skipped": true', self.apply("finish").content)
+
+    def test_finish_removes_the_event_from_bulk_actions(self):
+        self.assertEqual(self.apply("finish").status_code, 200)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.status, "Presta FINI")
+        self.assertIn(b'"skipped": true', self.apply("client_paid").content)
+
+    def test_payments_preserve_the_amount_already_recorded(self):
+        self.assertEqual(self.apply("client_paid").status_code, 200)
+        self.assertEqual(self.apply("members_paid", salary_total="-5").status_code, 400)
+        self.assertEqual(self.apply("members_paid", salary_total="175").status_code, 200)
+        self.assertIn(b'"skipped": true', self.apply("members_paid", salary_total="0").content)
+        self.event.event_post_presta.refresh_from_db()
+        self.assertTrue(self.event.event_post_presta.client_paid)
+        self.assertTrue(self.event.event_post_presta.members_paid)
+        self.assertEqual(self.event.event_post_presta.membre_salary, 175)
+
+    @patch.object(post_views, "send_mail_event")
+    def test_review_only_contacts_clients_without_recorded_feedback(self, send):
+        self.assertEqual(self.apply("review").status_code, 200)
+        send.assert_called_once_with(self.event, "relance_avis")
+        self.event.event_post_presta.feedback_google = True
+        self.event.event_post_presta.save(update_fields=["feedback_google"])
+        self.assertIn(b'"skipped": true', self.apply("review").content)
+        self.assertEqual(send.call_count, 1)

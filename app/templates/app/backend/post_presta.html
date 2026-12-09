@@ -8,7 +8,7 @@
     <div>
       <p class="backend-page-header__eyebrow">Suivi opérationnel</p>
       <h1>Post-prestation</h1>
-      <p class="backend-page-header__description">Identifiez les actions en attente, puis ouvrez un dossier pour les traiter.</p>
+      <p class="backend-page-header__description">Sélectionnez les prestations à traiter ensemble ou ouvrez le détail d’une ligne.</p>
     </div>
   </header>
 
@@ -34,7 +34,7 @@
     <div class="backend-table-heading post-list-heading">
       <div>
         <h2 id="post-list-title">Dossiers à suivre</h2>
-        <p>La synthèse des étapes importantes. Cliquez sur une ligne pour accéder à son suivi détaillé.</p>
+        <p>Cochez les dossiers concernés, puis choisissez une action.</p>
       </div>
       <label class="post-search-label" for="post-search">
         <i class="fas fa-search" aria-hidden="true"></i>
@@ -42,50 +42,47 @@
         <input id="post-search" type="search" placeholder="Rechercher un client, statut..." autocomplete="off">
       </label>
     </div>
+    <div class="post-bulk-toolbar" aria-label="Actions groupées">
+      {% csrf_token %}
+      <strong id="post-selection-count" aria-live="polite">0 sélection</strong>
+      <button class="btn btn-success btn-sm" type="button" data-bulk-action="finish" disabled>Finir les prestations</button>
+      <button class="btn btn-primary btn-sm" type="button" data-bulk-action="media" disabled>Envoyer les médias</button>
+      <button class="btn btn-outline-primary btn-sm" type="button" data-bulk-action="review" disabled>Demander un avis</button>
+      <button class="btn btn-outline-success btn-sm" type="button" data-bulk-action="client_paid" disabled>Client payé</button>
+      <button class="btn btn-outline-success btn-sm" type="button" data-bulk-action="members_paid" disabled>Équipe payée</button>
+      <button class="btn btn-outline-success btn-sm" type="button" data-bulk-action="sold_ok" disabled>Solde OK</button>
+    </div>
+    <div id="post-bulk-result" class="post-bulk-result" role="status" hidden></div>
     <div class="backend-table-scroll">
       <table id="table-haut" class="table table-hover post-summary-table">
         <thead><tr>
-          <th>Client</th><th>Date</th><th>Statut</th><th>Médias</th><th>Avis</th><th>Paiements</th><th>Dossier</th>
+          <th><input type="checkbox" id="post-select-visible" aria-label="Sélectionner les dossiers affichés"></th><th>Client</th><th>Date</th><th>Statut</th><th>Médias</th><th>Avis</th><th>Paiements</th><th>Dossier</th>
         </tr></thead>
         <tbody>
           {% for event in lst_post_event %}
-          <tr data-event-id="{{ event.id }}"
+          <tr data-event-id="{{ event.id }}" data-action-url="{% url 'post_presta_bulk_action' event.id %}"
               data-post-media="{% if event.event_post_presta.collected and event.event_post_presta.sent %}ok{% else %}todo{% endif %}"
               data-post-published="{% if event.event_post_presta.post_photo or event.event_post_presta.post_montage %}ok{% else %}todo{% endif %}"
               data-post-payment="{% if event.event_post_presta.client_paid and event.event_post_presta.members_paid %}ok{% else %}todo{% endif %}"
               data-post-review="{% if event.event_post_presta.feedback_message or event.event_post_presta.feedback_google %}ok{% else %}todo{% endif %}">
+            <td><input class="post-select-event" type="checkbox" aria-label="Sélectionner {{ event.client.nom }}"></td>
             <td class="post-summary-table__client">{{ event.client.nom }}</td>
             <td data-order="{{ event.event_details.date_evenement|date:'Y-m-d' }}">{{ event.event_details.date_evenement|date:"d/m/Y" }}</td>
             <td><span class="backend-status {% if event.status == 'Pending' %}backend-status--warning{% elif event.status == 'Sent Media' %}backend-status--success{% elif event.status == 'Post Presta' %}backend-status--purple{% elif event.status == 'Media KO' %}backend-status--danger{% endif %}">{{ event.status }}</span></td>
             <td>{% if event.event_post_presta.collected and event.event_post_presta.sent %}<span class="backend-status backend-status--success">Envoyés</span>{% elif event.event_post_presta.collected %}<span class="backend-status backend-status--warning">À envoyer</span>{% else %}<span class="backend-status backend-status--danger">À collecter</span>{% endif %}</td>
             <td>{% if event.event_post_presta.feedback_message or event.event_post_presta.feedback_google %}<span class="backend-status backend-status--success">Reçu</span>{% else %}<span class="backend-status backend-status--warning">En attente</span>{% endif %}</td>
-            <td>{% if event.event_post_presta.client_paid and event.event_post_presta.members_paid %}<span class="backend-status backend-status--success">Vérifiés</span>{% else %}<span class="backend-status backend-status--warning">À vérifier</span>{% endif %}</td>
-            <td><a class="post-open-link" href="#event-{{ event.id }}">Ouvrir <i class="fas fa-chevron-right" aria-hidden="true"></i></a></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p id="post-results-count" class="post-results-count" aria-live="polite"></p>
-  </section>
-
-  <section class="post-detail-list" aria-label="Dossiers détaillés">
-    <div class="post-detail-list__heading"><h2>Suivi par client</h2><p>Les fiches sont repliées pour garder une vue lisible.</p></div>
-    <div class="backend-event-stack">
-    {% for event in lst_post_event %}
-      <details id="event-{{ event.id }}" class="backend-card backend-post-card post-event-detail" data-event-id="{{ event.id }}">
-        <summary class="post-event-summary">
-          <span class="post-event-summary__main">
-            <strong>{{ event.client.nom }}</strong>
-            <small>{{ event.event_details.date_evenement|date:"d/m/Y" }}</small>
-          </span>
-          <span class="backend-status {% if event.status == 'Pending' %}backend-status--warning{% elif event.status == 'Sent Media' %}backend-status--success{% elif event.status == 'Post Presta' %}backend-status--purple{% elif event.status == 'Media KO' %}backend-status--danger{% endif %}">{{ event.status }}</span>
-          <span class="post-event-summary__chevron"><i class="fas fa-chevron-down" aria-hidden="true"></i></span>
-        </summary>
+            <td>
+              {% if event.event_post_presta.client_paid %}<span class="backend-status backend-status--success">Client payé</span>{% else %}<span class="backend-status backend-status--warning">Client à vérifier</span>{% endif %}
+              {% if event.event_post_presta.members_paid %}<span class="backend-status backend-status--success">Équipe payée</span>{% else %}<span class="backend-status backend-status--warning">Équipe à vérifier</span>{% endif %}
+            </td>
+            <td>
+              <button class="post-open-link" type="button" aria-expanded="false" aria-controls="event-{{ event.id }}">Détails <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
+              <template>
+      <div id="event-{{ event.id }}" class="post-event-detail" data-event-id="{{ event.id }}">
+      {% if event.event_post_presta %}
         <div class="card-body">
           <div class="post-event-toolbar">
             <a class="btn btn-outline-primary btn-sm" href="{% url 'info_event' event.id %}"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Fiche complète</a>
-            <a class="post-back-link" href="#post-list-title">Retour à la liste</a>
           </div>
 
           <section class="post-workflow-block" aria-label="Informations et prestations">
@@ -378,11 +375,18 @@
     </div>
           </section>
         </div>
-      </details>
-    {% empty %}
-      <p class="post-empty">Aucune prestation en cours.</p>
-    {% endfor %}
+      {% else %}
+        <p class="post-empty">Cette prestation n’a pas encore de suivi post-prestation.</p>
+      {% endif %}
+      </div>
+              </template>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
+    <p id="post-results-count" class="post-results-count" aria-live="polite"></p>
   </section>
 </div>
 
@@ -405,31 +409,6 @@ function debounce(fn, delay=700){
     t = setTimeout(()=>fn(...args), delay);
   };
 }
-</script>
-
-
-<!-- =============================== -->
-<!--  SCRIPT 2 : Scroll doux vers #event-X -->
-<!-- =============================== -->
-<script>
-function openPostEvent(hash, smooth = false) {
-  if (!/^#event-\d+$/.test(hash)) return;
-  const target = document.getElementById(hash.slice(1));
-  if (!target) return;
-  target.hidden = false;
-  target.open = true;
-  target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
-}
-document.querySelectorAll('a[href^="#event-"]').forEach(link => {
-  link.addEventListener('click', event => {
-    event.preventDefault();
-    const hash = link.getAttribute('href');
-    history.replaceState(null, '', hash);
-    openPostEvent(hash, true);
-  });
-});
-window.addEventListener('hashchange', () => openPostEvent(window.location.hash));
-if (window.location.hash) openPostEvent(window.location.hash);
 </script>
 
 
@@ -463,19 +442,157 @@ $(document).ready(function(){
   });
   const table = $('#table-haut').DataTable({
     dom:'Bt',
-    buttons:['csv','excel'],
+    buttons: ['csv', 'excel'].map(extend => ({
+      extend, exportOptions: {columns: [1, 2, 3, 4, 5, 6]},
+    })),
+    columnDefs: [{targets: [0, 7], orderable: false, searchable: false}],
+    order: [[1, 'asc']],
     paging:false,
     info:false,
     language:{ url:"//cdn.datatables.net/plug-ins/1.13.6/i18n/fr-FR.json" }
   });
-  function syncPostCards(){
-    const visible = new Set(Array.from(table.rows({search:'applied'}).nodes()).map(row => row.dataset.eventId));
-    document.querySelectorAll('.post-event-detail').forEach(card => {
-      card.hidden = !visible.has(card.dataset.eventId);
-    });
-    const count = visible.size;
-    document.getElementById('post-results-count').textContent = count + (count > 1 ? ' dossiers affichés' : ' dossier affiché');
+  const selectVisible = document.getElementById('post-select-visible');
+  const selectionCount = document.getElementById('post-selection-count');
+  const actions = document.querySelectorAll('[data-bulk-action]');
+  const result = document.getElementById('post-bulk-result');
+  const visibleRows = () => table.rows({search: 'applied'}).nodes().toArray();
+  const checkbox = row => row.querySelector('.post-select-event');
+  const selectedRows = () => visibleRows().filter(row => checkbox(row).checked);
+  let busy = false;
+
+  function syncSelection(){
+    const visible = visibleRows();
+    const count = selectedRows().length;
+    selectVisible.disabled = busy || visible.length === 0;
+    selectVisible.checked = visible.length > 0 && count === visible.length;
+    selectVisible.indeterminate = count > 0 && count < visible.length;
+    selectionCount.textContent = count + (count > 1 ? ' dossiers sélectionnés' : ' dossier sélectionné');
+    actions.forEach(button => button.disabled = busy || count === 0);
+    visible.forEach(row => checkbox(row).disabled = busy);
   }
+
+  function syncTable(){
+    table.rows({search: 'removed'}).nodes().toArray().forEach(row => checkbox(row).checked = false);
+    const count = visibleRows().length;
+    document.getElementById('post-results-count').textContent = count + (count > 1 ? ' dossiers affichés' : ' dossier affiché');
+    syncSelection();
+  }
+
+  selectVisible.addEventListener('change', () => {
+    visibleRows().forEach(row => checkbox(row).checked = selectVisible.checked);
+    syncSelection();
+  });
+
+  $('#table-haut').on('change', '.post-select-event', syncSelection);
+  $('#table-haut').on('click', 'tr[data-action-url]', function(event){
+    if (event.target.closest('input, a, button') && !event.target.closest('.post-open-link')) return;
+    const row = table.row(this);
+    const toggle = this.querySelector('.post-open-link');
+    if (row.child.isShown()) {
+      row.child.hide();
+      toggle.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (!row.child()) {
+      row.child(this.querySelector('template').content.firstElementChild, 'post-expanded-row');
+    }
+    row.child.show();
+    toggle.setAttribute('aria-expanded', 'true');
+  });
+
+  // Conserver l’accès direct aux anciennes ancres de dossier.
+  function openLinkedEvent(){
+    const hash = window.location.hash;
+    if (!/^#event-\d+$/.test(hash)) return;
+    const row = visibleRows().find(item => '#event-' + item.dataset.eventId === hash);
+    if (!row) return;
+    if (!table.row(row).child.isShown()) row.querySelector('.post-open-link').click();
+    row.scrollIntoView({block: 'start'});
+  }
+
+  const resultKey = 'post-presta-bulk-result';
+  function showResult(report){
+    result.hidden = false;
+    const summary = document.createElement('p');
+    summary.textContent = report.summary;
+    result.replaceChildren(summary);
+    if (report.notes.length) {
+      const list = document.createElement('ul');
+      report.notes.forEach(note => {
+        const item = document.createElement('li');
+        item.textContent = note;
+        list.append(item);
+      });
+      result.append(list);
+    }
+  }
+
+  const savedResult = sessionStorage.getItem(resultKey);
+  if (savedResult) {
+    showResult(JSON.parse(savedResult));
+    sessionStorage.removeItem(resultKey);
+  }
+
+  actions.forEach(button => button.addEventListener('click', async () => {
+    if (busy) return;
+    const action = button.dataset.bulkAction;
+    const rows = selectedRows();
+    const jobs = rows.map(row => {
+      const data = new FormData();
+      data.set('action', action);
+      let salary = 0;
+      if (action === 'members_paid') {
+        const details = table.row(row).child()?.[0] || row.querySelector('template').content;
+        const inputs = Array.from(details.querySelectorAll('.member-salary-input:not(:disabled)'));
+        salary = inputs.reduce((total, input) => total + input.valueAsNumber, 0);
+        data.set('salary_total', salary);
+      }
+      return {row, data, salary, client: row.querySelector('.post-summary-table__client').textContent};
+    });
+
+    let prompt = button.textContent + ' pour ' + jobs.length + ' dossier(s) ?';
+    if (action === 'members_paid') {
+      prompt += '\n\nMontants renseignés dans les détails (hors équipes déjà payées) :\n' +
+        jobs.map(job => job.client + ' : ' + (Number.isFinite(job.salary) ? job.salary + ' €' : 'à vérifier')).join('\n');
+    }
+    if (!jobs.length) return;
+    if (['finish', 'media', 'review', 'members_paid'].includes(action) && !window.confirm(prompt)) return;
+
+    busy = true;
+    syncSelection();
+    const report = {summary: '', notes: []};
+    let done = 0;
+    let skipped = 0;
+    let failed = 0;
+    const csrf = document.querySelector('.post-bulk-toolbar [name=csrfmiddlewaretoken]').value;
+    for (const [index, job] of jobs.entries()) {
+      showResult({summary: 'Traitement ' + (index + 1) + ' / ' + jobs.length, notes: []});
+      try {
+        const response = await fetch(job.row.dataset.actionUrl, {
+          method: 'POST',
+          headers: {'X-CSRFToken': csrf},
+          body: job.data,
+        });
+        if (response.redirected) throw new Error('Session expirée.');
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.message || 'Action impossible.');
+        if (data.skipped) {
+          skipped++;
+          report.notes.push(job.client + ' — ' + data.message);
+        } else {
+          done++;
+        }
+      } catch (error) {
+        failed++;
+        report.notes.push(job.client + ' — ' +
+          (error instanceof SyntaxError ? 'Réponse non confirmée.' : error.message));
+      }
+    }
+    report.summary = button.textContent + ' · ' + done +
+      (action === 'media' ? ' mis en file' : ' traité(s)') + ' · ' + skipped + ' ignoré(s) · ' + failed + ' à vérifier';
+    sessionStorage.setItem(resultKey, JSON.stringify(report));
+    window.location.reload();
+  }));
   document.getElementById('post-search').addEventListener('input', event => {
     table.search(event.target.value).draw();
   });
@@ -490,8 +607,10 @@ $(document).ready(function(){
       table.draw();
     });
   });
-  table.on('draw', syncPostCards);
-  syncPostCards();
+  table.on('draw', syncTable);
+  table.one('init', openLinkedEvent);
+  window.addEventListener('hashchange', openLinkedEvent);
+  syncTable();
 });
 </script>
 
