@@ -32,7 +32,12 @@ def main():
     import django
     django.setup()
     from django.test.runner import DiscoverRunner
-    failures = DiscoverRunner(verbosity=2).run_tests(["app.tests.test_private_api", "app.tests.test_email_stats", "app.tests.test_commercial_stats", "app.tests.test_email_delivery", "app.tests.test_tracking_upgrade", "app.tests.test_unopened_leads"])
+    default_tests = [
+        "app.tests.test_private_api", "app.tests.test_email_stats", "app.tests.test_commercial_stats",
+        "app.tests.test_email_delivery", "app.tests.test_tracking_upgrade", "app.tests.test_unopened_leads",
+        "app.tests.test_board_actions_api",
+    ]
+    failures = DiscoverRunner(verbosity=2).run_tests(sys.argv[1:] or default_tests)
     raise SystemExit(bool(failures))
 
 
