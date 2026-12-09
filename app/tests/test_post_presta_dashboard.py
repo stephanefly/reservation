@@ -148,3 +148,39 @@ class PostPrestaBulkActionTests(TestCase):
         self.event.event_post_presta.save(update_fields=["feedback_google"])
         self.assertIn(b'"skipped": true', self.apply("review").content)
         self.assertEqual(send.call_count, 1)
+
+    @patch("app.module.cloud.media_collection.list_pcloud_folder")
+    def test_collection_follows_actual_pcloud_contents(self, list_folder):
+        from app.models import EventProduct
+        from app.module.cloud.media_collection import sync_media_collection
+
+        self.event.event_product = EventProduct.objects.create(photobooth=True, videobooth=True)
+        self.event.save(update_fields=["event_product"])
+        post = self.event.event_post_presta
+        photo = {"name": "photo.JPG", "isfolder": False, "size": 20}
+        prints = {"name": "Prints", "isfolder": True, "contents": [photo]}
+        videos = {"name": "360", "isfolder": True, "contents": []}
+        root = {"contents": [{"name": "Test", "isfolder": True, "folderid": 123}]}
+        folder = {"contents": [prints, videos]}
+
+        list_folder.side_effect = [root, folder]
+        sync_media_collection()
+        post.refresh_from_db()
+        self.assertFalse(post.collected)
+
+        videos["contents"] = [{"name": "clip.mp4", "isfolder": False, "size": 25}]
+        list_folder.side_effect = [root, folder]
+        sync_media_collection()
+        post.refresh_from_db()
+        self.assertTrue(post.collected)
+
+        list_folder.side_effect = [root, RuntimeError("pCloud temporairement indisponible")]
+        sync_media_collection()
+        post.refresh_from_db()
+        self.assertTrue(post.collected)
+
+        photo["size"] = 0
+        list_folder.side_effect = [root, folder]
+        sync_media_collection()
+        post.refresh_from_db()
+        self.assertFalse(post.collected)
