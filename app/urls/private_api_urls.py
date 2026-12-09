@@ -1,5 +1,6 @@
 from django.urls import path
 
+from app.views.board_actions_api import board_actions
 from app.views.private_api_data import (
     private_api_email_stats,
     private_api_resource,
@@ -15,6 +16,7 @@ from app.views.private_api import (
 )
 
 urlpatterns = [
+    path("board-actions/", board_actions, name="private_api_board_actions"),
     path("schema/", private_api_schema, name="private_api_schema"),
     path("email-stats/", private_api_email_stats, name="private_api_email_stats"),
     path("resources/<slug:resource>/", private_api_resource, name="private_api_resource"),
@@ -25,4 +27,3 @@ urlpatterns = [
     path("confirmed-events/", private_api_confirmed_events, name="private_api_confirmed_events"),
     path("event/<int:event_id>/", private_api_event_detail, name="private_api_event_detail"),
 ]
-
