@@ -1,4 +1,5 @@
 import uuid
+from contextlib import nullcontext
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from datetime import datetime
@@ -362,34 +363,42 @@ class Event(models.Model):
     history_status = models.TextField(default="", blank=True)  # Stocke l'historique des statuts
 
     def save(self, *args, **kwargs):
-        previous_event = None
-        status_changed = False
+        update_fields = kwargs.get("update_fields")
+        saves_status = update_fields is None or "status" in update_fields
+        saves_post_presta_status = saves_status and self.status == "Post Presta"
 
-        # 1) Récupérer l'ancien event (avant modif)
-        if self.pk:
-            try:
-                previous_event = Event.objects.get(pk=self.pk)
-            except Event.DoesNotExist:
-                previous_event = None
+        with transaction.atomic() if saves_post_presta_status else nullcontext():
+            previous_event = None
+            if self.pk and saves_status:
+                events = Event.objects.select_for_update() if saves_post_presta_status else Event.objects
+                previous_event = events.filter(pk=self.pk).first()
 
-        # 2) Détecter changement de status + mettre à jour history_status
-        if previous_event is not None and previous_event.status != self.status:
-            status_changed = True
-            if previous_event.history_status:
-                # On empile l'historique précédent + le nouveau status
-                self.history_status = f"{previous_event.history_status}, {self.status}"
-            else:
-                self.history_status = self.status
+            status_changed = previous_event is not None and previous_event.status != self.status
+            if status_changed:
+                history = previous_event.history_status
+                self.history_status = f"{history}, {self.status}" if history else self.status
+                if update_fields is not None:
+                    kwargs["update_fields"] = {*update_fields, "history_status"}
 
-        # 3) Sauvegarde en base avec le nouvel history_status
-        super().save(*args, **kwargs)
+            if saves_post_presta_status and (previous_event is None or status_changed) and self.client.raison_sociale:
+                # Le règlement pro sera confirmé après vérification des comptes.
+                if update_fields is not None and "event_post_presta" not in update_fields:
+                    self.event_post_presta_id = previous_event.event_post_presta_id if previous_event else None
+                if self.event_post_presta_id:
+                    self.event_post_presta.client_paid = False
+                    self.event_post_presta.save(update_fields=["client_paid"])
+                else:
+                    self.event_post_presta = EventPostPrestation.objects.create(client_paid=False)
+                    if update_fields is not None:
+                        kwargs["update_fields"] = {*kwargs["update_fields"], "event_post_presta"}
 
-        # 4) Après sauvegarde : synchronisation Google éventuelle
-        if status_changed:
-            from app.module.external_sync import queue_google_contact_sync
+            super().save(*args, **kwargs)
 
-            event_id = self.pk
-            transaction.on_commit(lambda: queue_google_contact_sync(event_id))
+            if status_changed:
+                from app.module.external_sync import queue_google_contact_sync
+
+                event_id = self.pk
+                transaction.on_commit(lambda: queue_google_contact_sync(event_id))
 
 
 class NameCost(models.Model):

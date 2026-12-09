@@ -94,6 +94,52 @@ class PostPrestaDashboardTests(SimpleTestCase):
         self.assertIsNotNone(get_template("app/backend/post_presta.html"))
 
 
+class PostPrestaProfessionalPaymentTests(TestCase):
+    def make_event(self, professional, post=None, status="Acompte OK"):
+        return Event.objects.create(
+            client=Client.objects.create(nom="Test", raison_sociale=professional),
+            event_details=EventDetails.objects.create(
+                date_evenement=date(2026, 12, 1), code_postal_evenement=75001,
+            ),
+            event_post_presta=post,
+            prix_brut=350, signer_at=timezone.now(), status=status,
+        )
+
+    def test_entering_post_presta_resets_professional_payment_once(self):
+        post = EventPostPrestation.objects.create(client_paid=True, members_paid=True)
+        event = self.make_event(professional=True, post=post)
+        event.status = "Post Presta"
+        event.save(update_fields=["prix_brut"])
+        post.refresh_from_db()
+        self.assertTrue(post.client_paid)
+
+        event.save(update_fields=["status"])
+        post.refresh_from_db()
+        self.assertFalse(post.client_paid)
+        self.assertTrue(post.members_paid)
+
+        request = RequestFactory().post("/")
+        self.assertEqual(post_views.mark_client_paid(request, event.pk).status_code, 200)
+        event.save(update_fields=["status"])
+        post.refresh_from_db()
+        self.assertTrue(post.client_paid)
+
+    def test_professional_transition_initializes_missing_post_presta(self):
+        event = self.make_event(professional=True)
+        event.status = "Post Presta"
+        event.save(update_fields=["status"])
+        event.refresh_from_db()
+        self.assertIsNotNone(event.event_post_presta)
+        self.assertFalse(event.event_post_presta.client_paid)
+
+    def test_particular_keeps_existing_payment(self):
+        post = EventPostPrestation.objects.create()
+        event = self.make_event(professional=False, post=post)
+        event.status = "Post Presta"
+        event.save()
+        post.refresh_from_db()
+        self.assertTrue(post.client_paid)
+
 class PostPrestaBulkActionTests(TestCase):
     def setUp(self):
         self.event = Event.objects.create(
