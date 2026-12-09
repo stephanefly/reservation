@@ -23,6 +23,8 @@ def maj_today_event():
 
     for event in events_yesterday:
         if event.signer_at:
+            if event.status in ("Pending", "Sent Media", "Media KO", "Presta FINI"):
+                continue
             event.status = "Post Presta"
             if event.event_post_presta is None:
                 post_presta = EventPostPrestation.objects.create()  # juste ça
@@ -37,4 +39,4 @@ def maj_today_event():
 
         else:
             event.status = "Refused"
-        event.save()  # Ensuite, on sauvegarde l'event après avoir associé post_presta
+        event.save(update_fields=["status"])

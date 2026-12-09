@@ -72,7 +72,7 @@
             <td>{% if event.event_post_presta.collected and event.event_post_presta.sent %}<span class="backend-status backend-status--success">Envoyés</span>{% elif event.event_post_presta.collected %}<span class="backend-status backend-status--warning">À envoyer</span>{% else %}<span class="backend-status backend-status--danger">À collecter</span>{% endif %}</td>
             <td>{% if event.event_post_presta.feedback_message or event.event_post_presta.feedback_google %}<span class="backend-status backend-status--success">Reçu</span>{% else %}<span class="backend-status backend-status--warning">En attente</span>{% endif %}</td>
             <td>
-              {% if event.event_post_presta.client_paid %}<span class="backend-status backend-status--success">Client payé</span>{% else %}<span class="backend-status backend-status--warning">Client à vérifier</span>{% endif %}
+              {% if event.event_post_presta.client_paid %}<span class="backend-status backend-status--success">Client payé</span>{% else %}<span class="backend-status backend-status--warning">Client non payé</span>{% endif %}
               {% if event.event_post_presta.members_paid %}<span class="backend-status backend-status--success">Équipe payée</span>{% else %}<span class="backend-status backend-status--warning">Équipe à vérifier</span>{% endif %}
             </td>
             <td>
@@ -156,7 +156,7 @@
             <th><span class="highlight-membre">{{ m.name }}</span></th>
           {% endfor %}
           <th>Charge</th>
-          <th>Client Paid</th>
+          <th>Paiement client</th>
           <th>Membre Paid</th>
           <th>Sold OK</th>
         </tr>
@@ -186,14 +186,14 @@
           </td>
 
           <td class="flag-cell {% if event.event_post_presta.client_paid %}bg-success{% else %}bg-danger{% endif %}">
-            <span class="status-text">{% if event.event_post_presta.client_paid %}Fait{% else %}Pas OK{% endif %}</span>
+            <span class="status-text">{% if event.event_post_presta.client_paid %}Payé{% else %}Non payé{% endif %}</span>
             <button type="button"
               class="btn btn-sm js-flag-toggle {% if event.event_post_presta.client_paid %}btn-warning{% else %}btn-success{% endif %}"
               data-flag="client_paid"
               data-url-true="{% url 'mark_client_paid' event.id %}"
               data-url-false="{% url 'mark_client_unpaid' event.id %}"
               data-current="{% if event.event_post_presta.client_paid %}true{% else %}false{% endif %}">
-              {% if event.event_post_presta.client_paid %}Mettre en Pas OK{% else %}Marquer Fait{% endif %}
+              {% if event.event_post_presta.client_paid %}Marquer non payé{% else %}Marquer payé{% endif %}
             </button>
           </td>
 
@@ -825,9 +825,9 @@ document.addEventListener('click', async e=>{
     const text = td.querySelector('.status-text');
     td.classList.toggle('bg-success', toTrue);
     td.classList.toggle('bg-danger', !toTrue);
-    text.textContent = toTrue ? "Fait" : "Pas OK";
+    text.textContent = flag === "client_paid" ? (toTrue ? "Payé" : "Non payé") : (toTrue ? "Fait" : "Pas OK");
 
-    btn.textContent = toTrue ? "Mettre en Pas OK" : "Marquer Fait";
+    btn.textContent = flag === "client_paid" ? (toTrue ? "Marquer non payé" : "Marquer payé") : (toTrue ? "Mettre en Pas OK" : "Marquer Fait");
     btn.classList.toggle('btn-warning', toTrue);
     btn.classList.toggle('btn-success', !toTrue);
     btn.dataset.current = toTrue;
