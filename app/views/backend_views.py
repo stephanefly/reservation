@@ -1,19 +1,14 @@
-import logging
-
 from django.shortcuts import render, redirect, get_object_or_404
 from ..forms import ValidationForm
-from ..models import Event, EventAcompte, EventTemplate, EmailTracking, TeamMember
+from ..models import Event, EventAcompte, EventTemplate, EmailTracking
 
 from ..module.data_bdd.update_event import update_data, process_validation_event
 from app.module.mail.send_mail_event import send_mail_event
 from django.utils.timezone import now
 
 from ..module.mail.test_mail_devis import test_mail_devis
-from ..module.external_sync import queue_trello_sync
-from ..module.trello.move_card import to_acompte_ok, to_refused, to_list_devis_fait
 from ..module.devis_pdf.generate_pdf import generate_pdf_devis, generate_pdf_facture
 from django.views.decorators.http import require_http_methods
-from datetime import datetime
 from django.http import HttpResponse, HttpResponseBadRequest
 from app.module.data_bdd.panneau_xxl import TARIFS_PANNEAUX, QUANTITE_PAR_DEFAUT, quantite_panneaux, appliquer_panneaux
 from django.shortcuts import render
@@ -21,97 +16,7 @@ from django.db.models import Q
 from datetime import timedelta
 from django.utils import timezone
 from app.models import EmailMailboxCheck
-from myselfiebooth.settings import KEY_TRELLO, TOKEN_TRELLO
-logger = logging.getLogger(__name__)
-today_date = datetime.now().date()
 
-from datetime import datetime
-from django.shortcuts import redirect
-from django.utils import timezone
-import requests
-
-def action_once(request):
-    today_date = timezone.now().date()
-    board_id = "bm6IDBqY"
-    presta_fini_list_id = get_presta_fini_list_id(board_id)
-
-    all_event = Event.objects.all().order_by('-id')
-    for event in all_event:
-        print(f"🔍 {event}")
-
-        if not event.signer_at:
-            continue  # ❌ Non signé
-        if event.event_details.date_evenement > today_date:
-            continue  # ❌ Pas encore passé
-
-        # Récupération des labels (direct ou fallback)
-        labels = get_labels_from_trello(event, presta_fini_list_id)
-
-        for label in labels:
-            if label['color'] == 'orange_dark':
-                name = label['name']
-                try:
-                    member = TeamMember.objects.get(name=name)
-                    if member not in event.event_team_members.all():
-                        event.event_team_members.add(member)
-                        print(f"✅ {member.name} ajouté à {event.client.nom}")
-                except TeamMember.DoesNotExist:
-                    print(f"⚠️ Aucun TeamMember trouvé pour : {name}")
-
-    return redirect('lst_devis')
-
-def get_labels_from_trello(event, presta_fini_list_id):
-    id_card = event.id_card
-    url = f"https://api.trello.com/1/cards/{id_card}/labels"
-    params = {
-        'key': KEY_TRELLO,
-        'token': TOKEN_TRELLO,
-    }
-
-    response = requests.get(url, params=params)
-    if response.status_code == 200:
-        labels = response.json()
-        if any(label.get('color') == 'orange_dark' for label in labels):
-            return labels
-
-
-    print(f"🔁 Carte introuvable pour {event.client.nom}, recherche dans 'PRESTA FINI'...")
-
-
-    cards_url = f"https://api.trello.com/1/lists/{presta_fini_list_id}/cards"
-    cards_response = requests.get(cards_url, params=params)
-
-
-    for card in cards_response.json():
-        if event.client.nom in card.get('name', ''):
-            id_card_found = card['id']
-            # Met à jour l'event si on trouve la carte
-            event.id_card = id_card_found
-            event.save(update_fields=['id_card'])
-
-            labels_url = f"https://api.trello.com/1/cards/{id_card_found}/labels"
-            label_response = requests.get(labels_url, params=params)
-            if label_response.status_code == 200:
-                print(f"✅ Carte trouvée par fallback : {card['name']}")
-                return label_response.json()
-
-    print(f"❌ Aucune carte correspondante pour {event.client.nom} dans 'PRESTA FINI'")
-    return []
-
-def get_presta_fini_list_id(board_id):
-    url = f"https://api.trello.com/1/boards/{board_id}/lists"
-    params = {
-        'key': KEY_TRELLO,
-        'token': TOKEN_TRELLO,
-    }
-    response = requests.get(url, params=params)
-    if response.status_code != 200:
-        return None
-
-    for liste in response.json():
-        if liste['name'].upper().strip() == "PRESTA FINI":
-            return liste['id']
-    return None
 
 def lst_devis(request):
     # Récupération des paramètres de filtre
@@ -220,7 +125,6 @@ def update_event(request, id):
         except ValueError as error:
             return HttpResponseBadRequest(str(error))
     update_data(event, request)
-    queue_trello_sync(event.id)
     return redirect('info_event', id=event.id)
 
 
@@ -255,7 +159,6 @@ def refused_devis(request, id):
     event = get_object_or_404(Event, id=id)
     event.status = 'Refused'
     event.save()
-    to_refused(event)
     return redirect('info_event', id=event.id)
 
 
@@ -299,13 +202,6 @@ def envoi_mail_devis(request, event_id):
             if event.signer_at is None:
                 event.status = 'Sended'
                 event.save()
-
-            # Le mail a déjà été envoyé : une erreur Trello ne doit pas produire une erreur 500.
-            try:
-                if not to_list_devis_fait(event):
-                    logger.warning("Devis envoyé pour l'événement %s, mais carte Trello non déplacée", event.id)
-            except Exception:
-                logger.exception("Devis envoyé pour l'événement %s, échec du déplacement Trello", event.id)
 
             return render(request, 'app/backend/retour_lst_devis.html', {'mail': True})
         else:

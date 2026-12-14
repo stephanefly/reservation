@@ -38,6 +38,6 @@ MAIL_TEMPLATE_REPOSITORY = str(BASE_DIR / "app/templates/mail")
 MAIL_MYSELFIEBOOTH = "crm@example.invalid"
 MAIL_BCC = "archive@example.invalid"
 MP = "not-a-production-password"
-KEY_TRELLO = TOKEN_TRELLO = API_PCLOUD_URL = ACCESS_TOKEN = "test-only"
+API_PCLOUD_URL = ACCESS_TOKEN = "test-only"
 TITULAIRE_DU_COMPTE_A = TITULAIRE_DU_COMPTE_B = "TEST"
 IBAN_A = IBAN_B = BIC_A = BIC_B = "TEST"

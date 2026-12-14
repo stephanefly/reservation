@@ -6,7 +6,6 @@ from app.module.external_sync import queue_pcloud_rename
 from app.module.data_bdd.event_pricing import parse_int, update_event_option
 from app.models import EventTemplate, EventAcompte
 from app.module.mail.send_mail_event import send_mail_event
-from app.module.trello.move_card import to_acompte_ok
 from django.db import transaction
 from django.utils.timezone import now
 from app.module.notion.notion_service import create_notion_card
@@ -159,7 +158,6 @@ def process_validation_event(event, form):
     steps = [
         ("MAJ Event BDD",                     lambda: process_event_update_bdd(event, form)),
         ("Envoyer mail confirmation",         lambda: send_mail_event(event, 'validation')),
-        ("Deplacement Carte Trello",          lambda: to_acompte_ok(event)),
         ("Création Calendrier Notion",        lambda: create_notion_card(event)),
         ("Génération du code espace client",  lambda: generate_code_espace_client(event)),
         ("Création du dossier PREPA",         lambda: create_pcloud_event_folder(event, prepa=True)),

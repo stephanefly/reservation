@@ -66,7 +66,6 @@ class QuoteCaptureTests(TestCase):
         request = self.factory.post("/confirmation/", data or {})
         request.session = self.session
         with patch.object(frontend_module, "create_google_contact"), \
-             patch.object(frontend_module, "create_card", return_value="test-card"), \
              patch.object(frontend_module, "process_instant_quote", return_value=False):
             return confirmation(request)
 
@@ -140,7 +139,6 @@ class QuoteCaptureTests(TestCase):
         request = self.factory.post("/confirmation/", {})
         request.session = self.session
         with patch.object(frontend_module, "create_google_contact"), \
-             patch.object(frontend_module, "create_card", return_value="test-card"), \
              patch.object(frontend_module, "send_mail_event") as sender:
             self.assertEqual(confirmation(request).status_code, 302)
             sender.assert_not_called()

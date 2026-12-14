@@ -100,10 +100,6 @@
                             <span class="event-fact__value">{{ event.signer_at|date:'d/m/Y à H:i'|default:'Non signé' }}</span>
                         </div>
                         <div class="event-fact">
-                            <span class="event-fact__label">Carte Trello</span>
-                            <span class="event-fact__value" title="{{ event.id_card }}">{{ event.id_card|default:'Non liée' }}</span>
-                        </div>
-                        <div class="event-fact">
                             <span class="event-fact__label">Code espace client</span>
                             <span class="event-fact__value">{{ event.client.code_espace_client|default:'Non généré' }}</span>
                         </div>
