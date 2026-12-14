@@ -72,13 +72,6 @@ jobs:
         run: |
           python -m django makemigrations newsletter --check --dry-run --skip-checks
           python -m tests_e2e.run_newsletter
-      - name: Vérifier les notifications du planning sans envoi réel
-        env:
-          DJANGO_SETTINGS_MODULE: tests_e2e.settings
-          CRM_E2E_SQLITE_PATH: ":memory:"
-        run: |
-          python -m django makemigrations team_push --check --dry-run --skip-checks
-          python -m tests_e2e.run_team_push
       - name: Vérifier le tableau post-prestation
         run: python -m tests_post_presta.run
       - name: Tester le formulaire jusqu'au mail et au PDF

@@ -1,10 +1,5 @@
 {% extends 'app/team/index.html' %}
-{% load static %}
 {% block title %}Planning équipe{% endblock title %}
-{% block extra_css %}
-<link rel="manifest" href="{% url 'planning_manifest' %}">
-<link rel="apple-touch-icon" href="{% static 'img/planning-192.png' %}">
-{% endblock extra_css %}
 
 {% block content %}
 <div class="team-page">
@@ -16,16 +11,6 @@
         </div>
         <span class="team-page-header__meta"><i class="far fa-calendar-check"></i> {{ lst_event_prio|length }} événement{{ lst_event_prio|length|pluralize }}</span>
     </header>
-
-    <section class="team-section mb-4" aria-label="Notifications du planning" data-team-push
-             data-config-url="{% url 'team_push_config' %}" data-device-url="{% url 'team_push_device' %}"
-             data-worker-url="{% url 'planning_worker' %}">
-        <h2 class="h5">Notifications du planning</h2>
-        <p role="status">Vérification de cet appareil…</p>
-        <button type="button" class="team-button team-button--primary" data-push-activate hidden>Activer les notifications</button>
-        <button type="button" class="team-button team-button--secondary" data-push-test hidden>Envoyer un test</button>
-        <button type="button" class="team-button team-button--secondary" data-push-disable hidden>Désactiver sur cet appareil</button>
-    </section>
 
     <section class="team-date-group" aria-label="Événements à venir">
         {% for event in lst_event_prio %}
@@ -91,7 +76,6 @@
 {% endblock content %}
 
 {% block extra_js %}
-<script type="module" src="{% static 'js/team-push.js' %}"></script>
 <script>
 function getCSRFToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');

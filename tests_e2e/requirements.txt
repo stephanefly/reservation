@@ -5,4 +5,3 @@ requests>=2.32,<3
 reportlab==4.0.9
 pypdf>=5,<7
 playwright==1.64.1
-pywebpush==2.5.0

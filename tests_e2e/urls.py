@@ -7,7 +7,6 @@ from django.urls import include, path, re_path
 from django.views.static import serve
 
 from app.views import backend_views, frontend_views
-from team_push import urls as team_push_urls
 from tests_e2e import settings
 
 views = sys.modules["app.views"]
@@ -17,7 +16,6 @@ for module in (frontend_views, backend_views):
             setattr(views, name, value)
 
 urlpatterns = [
-    path("", include("team_push.urls")),
     path("", include("app.urls.frontend_urls")),
     path("backend/info-event/", include("app.urls.info_event_urls")),
     path("backend/devis-auto/", include("quote_control.urls")),
@@ -38,7 +36,7 @@ from quote_control import urls as quote_control_urls, catalog_urls as catalog_co
 
 known_names = {
     route.name
-    for module in (frontend_urls, info_event_urls, pricing_urls, quote_control_urls, catalog_control_urls, team_push_urls)
+    for module in (frontend_urls, info_event_urls, pricing_urls, quote_control_urls, catalog_control_urls)
     for route in module.urlpatterns
 }
 # Neutraliser uniquement les liens de navigation qui sortent du parcours commercial.

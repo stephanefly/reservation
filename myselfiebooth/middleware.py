@@ -1,4 +1,3 @@
-from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.contrib.auth.models import Group
@@ -40,7 +39,7 @@ class TeamOnlyMiddleware:
         # Vérifie si l'utilisateur est authentifié
         if request.path.startswith('/team/'):
             if not request.user.is_authenticated:
-                return redirect_to_login(request.get_full_path(), reverse('login'))
+                return redirect(reverse('login'))
 
             # Vérifie si l'utilisateur est dans le groupe "team"
             if not request.user.groups.filter(name="team").exists():
