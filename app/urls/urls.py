@@ -2,7 +2,7 @@ from django.urls import path, include
 from ..views.unopened_leads_views import unopened_leads
 
 from ..views import tableau_de_bord, post_presta, relance_avis_client, presta_fini, update_post_presta_status, \
-    desabonner, action_once, track_devis, api_add_member, api_remove_member, update_comment
+    desabonner, track_devis, api_add_member, api_remove_member, update_comment
 from django.contrib.auth import views as auth_views
 
 urlpatterns = [
@@ -31,7 +31,6 @@ urlpatterns = [
     path('desabonner/<str:token>', desabonner, name='desabonner'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),  # URL de déconnexion
 
-    path('backend/action_once', action_once, name='action_once'),
     path('track_devis/<uuid:uuid>/', track_devis, name='track_devis'),
 ]
 

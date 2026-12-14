@@ -22,14 +22,9 @@ def install_boundaries():
         get_public_image_link_from_path=Mock(), create_pcloud_event_folder=Mock(),
         get_pcloud_event_folder_data=Mock(),
     )
-    external_module("app.module.trello.create_card", create_card=Mock(return_value="test-card"))
-    external_module(
-        "app.module.trello.move_card", to_acompte_ok=Mock(),
-        to_refused=Mock(), to_list_devis_fait=Mock(return_value=True),
-    )
     external_module(
         "app.module.external_sync", queue_pcloud_rename=Mock(),
-        queue_google_contact_sync=Mock(), queue_trello_sync=Mock(),
+        queue_google_contact_sync=Mock(),
     )
     # Éviter l'import global des graphiques et des services hors scénario.
     # Les vraies vues commerciales et leurs fichiers d'URL sont chargés ensuite.

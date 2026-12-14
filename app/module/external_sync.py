@@ -18,28 +18,6 @@ def _run_safely(sync_name, callback, *callback_args):
         close_old_connections()
 
 
-def _sync_trello_event(event_id):
-    from app.models import Event
-    from app.module.trello.get_trello_data import get_data_card_by_name
-    from app.module.trello.update_data_card import (
-        update_option_labels_trello,
-        update_trello_date,
-    )
-
-    event = Event.objects.select_related(
-        "client",
-        "event_details",
-        "event_option",
-    ).get(pk=event_id)
-    data_card = get_data_card_by_name(event.client.nom)
-    if not data_card:
-        logger.warning("Aucune carte Trello trouvée pour l'événement %s", event_id)
-        return
-
-    update_trello_date(event, data_card=data_card)
-    update_option_labels_trello(event, data_card=data_card)
-
-
 def _sync_google_contact(event_id):
     from app.models import Event
     from app.module.google.contact import update_contact_keep_phone
@@ -58,11 +36,6 @@ def _rename_pcloud_event_folders(old_directory_name, new_directory_name):
 
     rename_pcloud_event_folder(old_directory_name, new_directory_name, prepa=True)
     rename_pcloud_event_folder(old_directory_name, new_directory_name)
-
-
-def queue_trello_sync(event_id):
-    """Synchronise Trello sans bloquer la réponse HTTP de sauvegarde."""
-    return _executor.submit(_run_safely, "Trello", _sync_trello_event, event_id)
 
 
 def queue_google_contact_sync(event_id):

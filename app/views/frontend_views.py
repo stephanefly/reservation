@@ -23,7 +23,6 @@ from quote_control.public_pricing import get_public_catalogue
 from app.module.mail.send_mail_event import send_mail_event
 
 from ..module.google.contact import create_google_contact
-from ..module.trello.create_card import create_card
 
 logger = logging.getLogger(__name__)
 
@@ -158,12 +157,6 @@ def confirmation(request):
             create_google_contact(event)
         except Exception:
             logger.exception("Contact Google non créé pour dossier %s", event.id)
-
-        try:
-            event.id_card = create_card(post_data)
-            event.save(update_fields=['id_card'])
-        except Exception:
-            logger.exception("Création Trello échouée pour l'événement %s", event.id)
 
         process_instant_quote(event, send_mail_event)
         request.session.pop('draft_event_id', None)
