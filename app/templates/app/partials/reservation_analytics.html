@@ -1,0 +1,117 @@
+<section id="crm-analytics-consent" class="msb-analytics-consent" aria-labelledby="crm-analytics-title"
+         {% if quote_analytics_confirmed %}data-quote-confirmed="true"{% endif %} hidden>
+    <h2 id="crm-analytics-title">Mesure d’audience</h2>
+    <p>Avec votre accord, Google Analytics mesure les visites et les demandes de devis confirmées.</p>
+    <p><a href="https://myselfiebooth-paris.fr/privacy-policy/">Politique de confidentialité</a></p>
+    <div class="msb-analytics-actions">
+        <button type="button" class="btn btn-outline-light" id="crm-analytics-refuse">Refuser</button>
+        <button type="button" class="btn btn-outline-light" id="crm-analytics-accept">Accepter</button>
+    </div>
+</section>
+<style>
+    .msb-analytics-consent {
+        position: fixed;
+        inset: auto 16px 16px auto;
+        z-index: 1100;
+        width: min(390px, calc(100% - 32px));
+        padding: 18px;
+        border: 1px solid #f4dc7f;
+        border-radius: 12px;
+        background: #101010;
+        color: #fff;
+    }
+    .msb-analytics-consent h2 { font-size: 1.1rem; }
+    .msb-analytics-consent a { color: #f4dc7f; }
+    .msb-analytics-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    @media (max-width: 700px) {
+        .msb-analytics-consent { inset-block: 16px auto; }
+    }
+</style>
+<script>
+    (function () {
+        const measurementId = "G-4297YBLGR6";
+        const storageKey = "myselfiebooth-crm-analytics-consent";
+        const banner = document.getElementById("crm-analytics-consent");
+        const settings = document.getElementById("crm-analytics-settings");
+        const refuse = document.getElementById("crm-analytics-refuse");
+        let trackingStarted = false;
+
+        function startTracking() {
+            window["ga-disable-" + measurementId] = false;
+            if (trackingStarted) return;
+            trackingStarted = true;
+
+            window.dataLayer = window.dataLayer || [];
+            function gtag() {
+                window.dataLayer.push(arguments);
+            }
+            window.gtag = gtag;
+
+            const pageLocation = window.location.origin + window.location.pathname;
+            const referrer = document.referrer ? new URL(document.referrer) : null;
+            gtag("consent", "default", {
+                analytics_storage: "granted",
+                ad_storage: "denied",
+                ad_user_data: "denied",
+                ad_personalization: "denied"
+            });
+            gtag("js", new Date());
+            gtag("config", measurementId, {
+                send_page_view: false,
+                allow_google_signals: false,
+                allow_ad_personalization_signals: false,
+                page_location: pageLocation,
+                page_referrer: referrer ? referrer.origin + referrer.pathname : ""
+            });
+            gtag("event", "page_view", { page_location: pageLocation });
+            if (banner.dataset.quoteConfirmed === "true") {
+                gtag("event", "generate_lead", { form_id: "reservation" });
+            }
+
+            const script = document.createElement("script");
+            script.async = true;
+            script.src = "https://www.googletagmanager.com/gtag/js?id=" + measurementId;
+            document.head.appendChild(script);
+        }
+
+        function saveChoice(choice) {
+            try {
+                window.localStorage.setItem(storageKey, choice);
+            } catch {
+                // Le choix reste appliqué pour la page courante.
+            }
+            banner.hidden = true;
+            if (choice === "accepted") {
+                startTracking();
+            } else {
+                window["ga-disable-" + measurementId] = true;
+            }
+        }
+
+        settings.hidden = false;
+        settings.addEventListener("click", function () {
+            banner.hidden = false;
+            refuse.focus();
+        });
+        refuse.addEventListener("click", function () {
+            saveChoice("refused");
+            settings.focus({ preventScroll: true });
+        });
+        document.getElementById("crm-analytics-accept").addEventListener("click", function () {
+            saveChoice("accepted");
+            settings.focus({ preventScroll: true });
+        });
+
+        let choice;
+        try {
+            choice = window.localStorage.getItem(storageKey);
+        } catch {
+            // Le formulaire reste utilisable quand le stockage est bloqué.
+        }
+        if (choice === "accepted") {
+            startTracking();
+        } else if (choice !== "refused") {
+            banner.hidden = false;
+        }
+    })();
+</script>

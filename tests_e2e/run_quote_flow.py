@@ -102,8 +102,36 @@ def run_browser(base_url):
             lambda route: route.continue_() if route.request.url.startswith(base_url + "/")
             else route.abort(),
         )
+        google_tag_requests = []
+        def stub_google_tag(route):
+            google_tag_requests.append(route.request.url)
+            route.fulfill(status=200, content_type="application/javascript", body="")
+
+        page.route("https://www.googletagmanager.com/gtag/js?*", stub_google_tag)
+
+        def analytics_events():
+            return page.evaluate(
+                "(window.dataLayer || []).filter(entry => entry[0] === 'event').map(entry => entry[1])"
+            )
+
         try:
+            assert page.goto(base_url + "/remerciement/").ok
+            assert page.locator("#crm-analytics-consent").is_visible()
+            assert not page.locator("[data-quote-confirmed]").count()
+            assert analytics_events() == []
+            assert not google_tag_requests
+            page.locator("#crm-analytics-refuse").click()
+            assert page.reload().ok
+            assert not page.locator("#crm-analytics-consent").is_visible()
+            assert analytics_events() == []
+            assert not google_tag_requests
+
+            page.locator("#crm-analytics-settings").click()
+            page.locator("#crm-analytics-accept").click()
+            assert analytics_events() == ["page_view"]
             assert page.goto(base_url + "/").ok
+            assert analytics_events() == ["page_view"]
+            assert google_tag_requests
             page.locator('.selectable-image[data-value="Photobooth"]').click()
             page.locator("#nextStep").click()
             page.locator("#nextStep").click()
@@ -148,6 +176,9 @@ def run_browser(base_url):
             page.locator("#submitStep").click()
             page.locator("#btn-confirm").click()
             page.wait_for_url("**/remerciement/")
+            assert analytics_events() == ["page_view", "generate_lead"]
+            assert page.reload().ok
+            assert analytics_events() == ["page_view"]
             close_old_connections()
             event = load_event()
             assert event.event_option.panneaux_xxl == 4

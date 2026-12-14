@@ -13,7 +13,7 @@
     <meta name="description" content="Réservation facile et rapide de photobooth pour vos événements. Photobooth classique, miroir et 360 disponibles.">
     <meta name="keywords" content="photobooth, réservation photobooth, photobooth événements, photobooth mariage, photobooth entreprise">
     <meta name="author" content="Votre Nom d'Entreprise">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
     <meta property="og:title" content="MySelfieBooth">
     <meta property="og:description" content="Profitez de nos meilleurs photobooths pour vos événements.">
     <meta property="og:image" content="{% static 'img/logo.ico' %}">
@@ -170,8 +170,6 @@
     </main>
 
 
-
-</body>
     <footer class="msb-footer text-center">
         <div class="msb-footer-inner">
             <p class="msb-contact-help">Besoin d'aide pour votre demande de devis ?</p>
@@ -181,7 +179,12 @@
                     Nous envoyer un message
                 </a>
             </p>
-            © 2024 MySelfieBooth Tous droits réservés.
+            <p>© 2024 MySelfieBooth Tous droits réservés.</p>
+            <button type="button" class="btn btn-sm btn-outline-light" id="crm-analytics-settings" hidden>
+                Gérer les cookies
+            </button>
         </div>
     </footer>
+    {% include 'app/partials/reservation_analytics.html' %}
+</body>
 </html>
