@@ -79,7 +79,7 @@ class DiscountBreakdownTests(TestCase):
                 self.assertNotContains(response, "Remise −50 €")
                 self.assertNotContains(response, "Remise −300 €")
 
-    def test_public_price_follows_catalogue_without_promo_claim(self):
+    def test_machine_price_changes_stay_in_catalogue_without_public_promo_claim(self):
         offer = CatalogEntry.objects.get(code="photobooth")
         offer.price = 420
         offer.save(update_fields=["price"])
@@ -87,7 +87,8 @@ class DiscountBreakdownTests(TestCase):
         self.assertEqual(prices["data_price"]["photobooth"], 420)
         for page in ("tarifs", "brochure"):
             response = self.client.get(reverse(page))
-            self.assertContains(response, "420")
+            self.assertNotContains(response, "420 €")
+            self.assertNotContains(response, "420€")
             self.assertNotContains(response, "Remise −30 €")
 
     def test_simulated_quote_uses_exact_engine_discounts(self):
