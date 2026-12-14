@@ -3,6 +3,7 @@ venv
 donnees
 /myselfiebooth/settings.yaml
 /facture.pdf
+/.team-push-vapid.pem
 /backup/
 __pycache__/
 # Preuves locales des tests du parcours commercial

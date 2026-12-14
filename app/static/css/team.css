@@ -383,6 +383,10 @@
     transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
 
+.team-button[hidden] {
+    display: none;
+}
+
 .team-button:hover {
     transform: translateY(-1px);
 }
