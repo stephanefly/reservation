@@ -1,5 +1,4 @@
 {% extends 'app/backend/base.html' %}
-{% load static %}
 {% block title %}Planning{% endblock title %}
 
 {% block content %}
@@ -98,11 +97,6 @@
             <div class="backend-event-actions">
                 <form action="{% url 'change_status' event.event_template.id %}" method="post">{% csrf_token %}<button type="submit" class="backend-button {% if event.event_template.statut %}backend-button--danger{% else %}backend-button--success{% endif %}">{% if event.event_template.statut %}<i class="fas fa-times"></i> Marquer à vérifier{% else %}<i class="fas fa-check"></i> Marquer prêt{% endif %}</button></form>
                 <form method="POST" action="{% url 'relance_espace_client' event.id %}">{% csrf_token %}<button type="submit" class="backend-button backend-button--ghost"><i class="fas fa-redo-alt"></i> Relancer l'espace client</button></form>
-                <form method="post" action="{% url 'team_push_event' event.id %}" data-team-push-event>
-                    {% csrf_token %}
-                    <button type="submit" class="backend-button backend-button--secondary"><i class="far fa-bell" aria-hidden="true"></i> Envoyer un push à l’équipe</button>
-                    <span role="status"></span>
-                </form>
                 <a class="backend-button backend-button--secondary" href="{% url 'info_event' event.id %}"><i class="fas fa-pen"></i> Modifier l'événement</a>
             </div>
         </article>
@@ -130,5 +124,4 @@ function saveComment(element) {
     fetch(element.dataset.url, { method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken'),'X-Requested-With':'XMLHttpRequest'}, body:JSON.stringify({value:element.innerText.trim()}) }).catch(console.error);
 }
 </script>
-<script src="{% static 'js/team-push-admin.js' %}" defer></script>
 {% endblock content %}

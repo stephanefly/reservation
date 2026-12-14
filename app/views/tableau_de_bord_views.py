@@ -5,7 +5,7 @@ from ..models import Event, TeamMember
 from ..module.team.planning_schedule import get_team_planning_values
 from datetime import datetime, timedelta, timezone
 import json
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 
 def tableau_de_bord(request):
@@ -32,14 +32,7 @@ def tableau_de_bord(request):
                       'team_members': team_members,
                   })
 
-def can_edit_assignments(user):
-    return user.is_authenticated and (user.is_staff or user.groups.filter(name="team").exists())
-
-
-@require_POST
 def api_add_member(request, event_id):
-    if not can_edit_assignments(request.user):
-        return HttpResponseForbidden()
 
     data = json.loads(request.body)
     event = Event.objects.get(id=event_id)
@@ -47,10 +40,7 @@ def api_add_member(request, event_id):
     event.event_team_members.add(member)
     return HttpResponse(render_to_string('app/partials/members.html', {'event': event}))
 
-@require_POST
 def api_remove_member(request, event_id, member_id):
-    if not can_edit_assignments(request.user):
-        return HttpResponseForbidden()
     event = Event.objects.get(id=event_id)
     member = TeamMember.objects.get(id=member_id)
     event.event_team_members.remove(member)
