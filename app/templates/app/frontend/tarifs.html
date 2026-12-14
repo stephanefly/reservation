@@ -303,6 +303,8 @@
         font-weight: 900;
     }
 
+    .tarif-duration { margin: 0 0 12px; font-size: .85rem; }
+
     .tarif-short {
         min-height: 44px;
         margin: 0 0 15px;
@@ -466,16 +468,6 @@
         color: var(--tarif-muted);
         font-size: 14px;
         line-height: 1.45;
-    }
-
-    .option-price {
-        display: inline-flex;
-        padding: 7px 11px;
-        border-radius: 999px;
-        background: rgba(216, 180, 90, 0.12);
-        color: var(--tarif-gold-light);
-        font-size: 13px;
-        font-weight: 800;
     }
 
     .tarifs-contact-box {
@@ -901,11 +893,6 @@
             -webkit-line-clamp: 3;
         }
 
-        .option-price {
-            padding: 5px 7px;
-            font-size: 9px;
-        }
-
         .tarifs-combo-main,
         .tarifs-combo-side,
         .tarifs-contact-box {
@@ -939,7 +926,7 @@
 <main class="tarifs-page">
     <section class="tarifs-hero">
         <div class="tarifs-container">
-            <div class="tarifs-badge">Tarifs MySelfieBooth</div>
+            <div class="tarifs-badge">Catalogue MySelfieBooth</div>
             <h1>Photobooth, Miroirbooth, 360 Booth et animations premium pour vos événements</h1>
             <p>
                 Sélectionnez vos animations, ajoutez vos options et demandez un devis adapté.
@@ -979,7 +966,7 @@
         <div class="tarifs-section-head">
             <h2>Prestations principales</h2>
             <p>
-                Tarifs de base. Le devis final dépend du lieu, de la durée, des options et du combo choisi.
+                Comparez les animations, puis précisez le lieu, la durée et les options dans votre demande de devis.
             </p>
         </div>
 
@@ -991,16 +978,7 @@
                 <div class="tarif-content">
                     <h3>Photobooth</h3>
                     <p class="tarif-short">La valeur sûre pour offrir des tirages photo personnalisés à tous les invités.</p>
-                    <div class="tarif-price-row">
-                        <div class="tarif-price">
-                            <small>3h</small>
-                            <strong>{{ data_price.photobooth3h|default:"350" }}€</strong>
-                        </div>
-                        <div class="tarif-price">
-                            <small>5h</small>
-                            <strong>{{ data_price.photobooth }}€</strong>
-                        </div>
-                    </div>
+                    <p class="tarif-duration">Durée : 3 h ou 5 h.</p>
                     <ul class="tarif-included">
                         <li><img class="tarif-icon" src="{% static 'icone/impression.ico' %}" alt=""> Impressions illimitées selon formule</li>
                         <li><img class="tarif-icon" src="{% static 'icone/camion.ico' %}" alt=""> Livraison et installation</li>
@@ -1020,16 +998,7 @@
                 <div class="tarif-content">
                     <h3>Miroirbooth</h3>
                     <p class="tarif-short">Une animation élégante et interactive, idéale pour les mariages et grands événements.</p>
-                    <div class="tarif-price-row">
-                        <div class="tarif-price">
-                            <small>3h</small>
-                            <strong>{{ data_price.miroirbooth3h|default:"500" }}€</strong>
-                        </div>
-                        <div class="tarif-price">
-                            <small>5h</small>
-                            <strong>{{ data_price.miroirbooth }}€</strong>
-                        </div>
-                    </div>
+                    <p class="tarif-duration">Durée : 3 h ou 5 h.</p>
                     <ul class="tarif-included">
                         <li><img class="tarif-icon" src="{% static 'icone/impression.ico' %}" alt=""> Impressions illimitées selon formule</li>
                         <li><img class="tarif-icon" src="{% static 'icone/camion.ico' %}" alt=""> Livraison et installation</li>
@@ -1049,16 +1018,7 @@
                 <div class="tarif-content">
                     <h3>360 Booth</h3>
                     <p class="tarif-short">Une animation vidéo dynamique pour créer des contenus courts, viraux et modernes.</p>
-                    <div class="tarif-price-row">
-                        <div class="tarif-price">
-                            <small>3h</small>
-                            <strong>{{ data_price.videobooth3h|default:"450" }}€</strong>
-                        </div>
-                        <div class="tarif-price">
-                            <small>5h</small>
-                            <strong>{{ data_price.videobooth }}€</strong>
-                        </div>
-                    </div>
+                    <p class="tarif-duration">Durée : 3 h ou 5 h.</p>
                     <ul class="tarif-included">
                         <li><img class="tarif-icon" src="{% static 'icone/video.ico' %}" alt=""> Vidéos 4K illimitées</li>
                         <li><img class="tarif-icon" src="{% static 'icone/personnes.ico' %}" alt=""> Jusqu’à 5 personnes</li>
@@ -1078,16 +1038,7 @@
                 <div class="tarif-content">
                     <h3>Air360 Booth</h3>
                     <p class="tarif-short">La version grand format du 360 Booth, pensée pour un rendu spectaculaire.</p>
-                    <div class="tarif-price-row">
-                        <div class="tarif-price">
-                            <small>3h</small>
-                            <strong>{{ data_price.airbooth3h|default:"550" }}€</strong>
-                        </div>
-                        <div class="tarif-price">
-                            <small>5h</small>
-                            <strong>{{ data_price.airbooth }}€</strong>
-                        </div>
-                    </div>
+                    <p class="tarif-duration">Durée : 3 h ou 5 h.</p>
                     <ul class="tarif-included">
                         <li><img class="tarif-icon" src="{% static 'icone/video.ico' %}" alt=""> Vidéos 4K illimitées</li>
                         <li><img class="tarif-icon" src="{% static 'icone/personnes.ico' %}" alt=""> Jusqu’à 10 personnes</li>
@@ -1106,13 +1057,8 @@
                 <img class="tarif-image" src="{% static 'img/ipadbooth.jpg' %}" alt="Ipad Booth">
                 <div class="tarif-content">
                     <h3>Ipad Booth</h3>
-                    <p class="tarif-short">Une solution digitale compacte, simple à installer et adaptée aux petits budgets.</p>
-                    <div class="tarif-price-row one-price">
-                        <div class="tarif-price">
-                            <small>24h à 48h</small>
-                            <strong>{{ data_price.ipadbooth }}€</strong>
-                        </div>
-                    </div>
+                    <p class="tarif-short">Une solution digitale compacte, simple à installer dans les petits espaces.</p>
+                    <p class="tarif-duration">Durée : 24 h à 48 h.</p>
                     <ul class="tarif-included">
                         <li><img class="tarif-icon" src="{% static 'icone/montage.ico' %}" alt=""> Montage rapide</li>
                         <li><img class="tarif-icon" src="{% static 'icone/numerique.ico' %}" alt=""> Photos numériques illimitées</li>
@@ -1132,12 +1078,7 @@
                 <div class="tarif-content">
                     <h3>Vogue Booth</h3>
                     <p class="tarif-short">Un décor lumineux haut de gamme pour des photos effet magazine et tapis rouge.</p>
-                    <div class="tarif-price-row one-price">
-                        <div class="tarif-price">
-                            <small>5h</small>
-                            <strong>{{ data_price.voguebooth }}€</strong>
-                        </div>
-                    </div>
+                    <p class="tarif-duration">Durée : 5 h.</p>
                     <ul class="tarif-included">
                         <li><img class="tarif-icon" src="{% static 'icone/camion.ico' %}" alt=""> Livraison et installation</li>
                         <li><img class="tarif-icon" src="{% static 'icone/personnalisation.ico' %}" alt=""> Personnalisation du visuel</li>
@@ -1180,14 +1121,8 @@
                 <div class="tarif-content">
                     <h3>Formule complète</h3>
                     <p class="tarif-short">Composez une offre avec plusieurs machines, options et une durée adaptée à votre événement.</p>
-                    <div class="tarif-price-row one-price">
-                        <div class="tarif-price">
-                            <small>Sur devis</small>
-                            <strong>Optimisé</strong>
-                        </div>
-                    </div>
                     <ul class="tarif-included">
-                        <li><img class="tarif-icon" src="{% static 'icone/personnalisation.ico' %}" alt=""> Réduction selon le combo</li>
+                        <li><img class="tarif-icon" src="{% static 'icone/personnalisation.ico' %}" alt=""> Personnalisation selon la formule</li>
                         <li><img class="tarif-icon" src="{% static 'icone/camion.ico' %}" alt=""> Organisation adaptée au lieu</li>
                         <li><img class="tarif-icon" src="{% static 'icone/animateur.ico' %}" alt=""> Équipe ajustée à la formule</li>
                         <li><img class="tarif-icon" src="{% static 'icone/web.ico' %}" alt=""> Galerie web centralisée</li>
@@ -1207,7 +1142,7 @@
         <div class="tarifs-section-head">
             <h2>Les options qui font la différence</h2>
             <p>
-                Décors, animations et souvenirs : découvrez toutes les options disponibles et composez une expérience à votre image. Les tarifs sont établis selon votre événement et le pack choisi.
+                Décors, animations et souvenirs : découvrez toutes les options disponibles et composez une expérience à votre image.
             </p>
         </div>
 
@@ -1222,7 +1157,6 @@
                 <div class="option-card-body">
                     <h3>{{ option.name }}</h3>
                     <p>{{ option.description|default:"Une option à personnaliser selon votre événement." }}</p>
-                    <span class="option-price">Sur devis</span>
                     <a href="https://reservation.myselfiebooth-paris.fr/" class="tarifs-button tarifs-button-primary">Demander un devis</a>
                 </div>
             </article>
