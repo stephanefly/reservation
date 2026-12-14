@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 
 from django.http import HttpResponseBadRequest, QueryDict
 from app.module.data_bdd.panneau_xxl import TARIFS_PANNEAUX, QUANTITE_PAR_DEFAUT, quantite_panneaux
@@ -91,6 +92,7 @@ def demande_devis(request):
             event.save(update_fields=['history_status'])
             request.session['draft_event_id'] = event.id
             request.session.pop('quote_confirmed_event_id', None)
+            request.session.pop('quote_analytics_pending', None)
         except (ValueError, TypeError, KeyError, ValidationError) as error:
             logger.warning('Première étape devis refusée : données invalides.')
             return HttpResponseBadRequest(str(error))
@@ -167,6 +169,7 @@ def confirmation(request):
         request.session.pop('draft_event_id', None)
         request.session.pop('demande_devis_data', None)
         request.session['quote_confirmed_event_id'] = event.id
+        request.session['quote_analytics_pending'] = True
         return redirect('remerciement')
 
     return render(request, 'app/frontend/confirmation.html')
@@ -181,8 +184,12 @@ def desabonner(request, token):
     event.client.save()  # Enregistrer l'objet client
     return render(request, 'app/frontend/desabonnement.html')
 
+@never_cache
 def remerciement(request):
-    return render(request, 'app/frontend/remerciement.html')
+    quote_analytics_confirmed = request.session.pop('quote_analytics_pending', False)
+    return render(request, 'app/frontend/remerciement.html', {
+        'quote_analytics_confirmed': quote_analytics_confirmed,
+    })
 
 def tarifs(request):
     context = get_public_catalogue()
