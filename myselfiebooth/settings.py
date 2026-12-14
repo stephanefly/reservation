@@ -82,6 +82,7 @@ NEWSLETTER_AVAILABLE = os.environ.get("NEWSLETTER_AVAILABLE") == "1"
 
 INSTALLED_APPS = [
     'newsletter',
+    'team_push',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
