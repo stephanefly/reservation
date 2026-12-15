@@ -5,6 +5,7 @@ CatalogEntry.price, tandis que le prix de référence vient de PRIX_PRODUITS
 et des méthodes prix_base_* de EventOption (tarification historique).
 """
 from app.models import EventOption
+from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES
 from app.module.data_bdd.price import PRIX_PRODUITS
 from .catalog import PRODUITS
 
@@ -22,7 +23,7 @@ def get_offer_breakdown(item, entries_by_code):
 
     parts = []
     if item.kind == "product":
-        base = PRIX_PRODUITS.get(item.code)
+        base = item.price if item.code in GENERAL_PRODUCT_CODES else PRIX_PRODUITS.get(item.code)
         if base is None:
             return {"available": False, "components": []}
         parts.append({"name": item.name, "quantity": 1, "unit": base, "total": base})
@@ -41,11 +42,11 @@ def get_offer_breakdown(item, entries_by_code):
             method = getattr(options, "prix_base_" + code, None)
             if not callable(method):
                 return {"available": False, "components": []}
+            named = entries_by_code.get(code)
             try:
-                base = int(method())
+                base = named.price if named and code in GENERAL_PRODUCT_CODES else int(method())
             except (TypeError, ValueError, AttributeError):
                 return {"available": False, "components": []}
-            named = entries_by_code.get(code)
             parts.append({
                 "name": named.name if named else code,
                 "quantity": 1, "unit": base, "total": base,

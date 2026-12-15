@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from app import models
+from app.module.data_bdd.catalogue_products import quote_product_lines
 from app.views.private_api import PARIS_TIME_ZONE, _check_private_token
 
 
@@ -206,6 +207,11 @@ def event_data(event):
         ("event_post_presta", "post-prestation"),
     ):
         data[attribute] = record(getattr(event, attribute), resource)
+    data["catalogue_products"] = [
+        {"code": code, "name": line.label, "quantity": line.quantity, "amount": line.amount,
+         "discount": line.discount, "total": line.total}
+        for code, line in quote_product_lines(event).items()
+    ]
     data["team"] = [record(member, "team") for member in event.event_team_members.all()]
     data["email_stats"] = email_counts(models.EmailTracking.objects.filter(event_traced=event.id))
     data["email_tracking_url"] = f"/api/private/resources/email-tracking/?event_id={event.id}"

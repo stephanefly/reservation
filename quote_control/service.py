@@ -4,6 +4,8 @@ import logging
 
 from django.db import DatabaseError
 
+from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES
+
 from .engine import analyse_quote, has_extra_options, selected_products, selected_options_summary
 from .catalog import SOURCE_KEYS
 from .auto_policy import effective_quote_config, has_automatic_offers
@@ -32,9 +34,12 @@ def final_automatic_guard(event, pack_code):
     if pack_code:
         pack = CatalogEntry.objects.filter(code=pack_code, kind="pack", active=True,
                                            auto_enabled=True).first()
-        return bool(pack and event.event_option.duree == 5
-                    and set(pack.product_codes) == products
-                    and not has_extra_options(event, pack.option_codes, pack.quantities))
+        if not pack or event.event_option.duree != 5 or set(pack.product_codes) != products:
+            return False
+        standalone_items = set(pack.option_codes).intersection(GENERAL_PRODUCT_CODES)
+        active_items = CatalogEntry.objects.filter(code__in=standalone_items, kind="product", active=True)
+        return (active_items.count() == len(standalone_items)
+                and not has_extra_options(event, pack.option_codes, pack.quantities))
     return (len(products) == 1 and event.event_option.duree in (3, 5) and not has_extra_options(event)
             and CatalogEntry.objects.filter(code__in=products, kind="product", active=True,
                                             auto_enabled=True).exists())

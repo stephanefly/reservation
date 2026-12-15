@@ -19,8 +19,10 @@ class CatalogueAdminTests(TestCase):
         self.url = reverse("admin_catalog")
 
     def test_seed_contains_all_current_products_options_packs(self):
-        self.assertEqual(CatalogEntry.objects.filter(kind="product").count(), 6)
-        self.assertGreaterEqual(CatalogEntry.objects.filter(kind="option").count(), 14)
+        self.assertEqual(CatalogEntry.objects.filter(kind="product").count(), 13)
+        self.assertGreaterEqual(CatalogEntry.objects.filter(kind="option").count(), 8)
+        self.assertEqual(CatalogEntry.objects.get(code="Phonebooth").kind, "product")
+        self.assertEqual(CatalogEntry.objects.get(code="panneaux_xxl").kind, "product")
         self.assertEqual(CatalogEntry.objects.filter(kind="pack").count(), len(PACKS))
         self.assertFalse(CatalogEntry.objects.filter(auto_enabled=True).exists())
 

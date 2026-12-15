@@ -7,13 +7,14 @@
 
     <input type="hidden" id="selectedImages" name="selectedImages" value="{{ form.selectedImages }}">
     <input type="hidden" id="selectedOption" name="selectedOption" value="{{ form.selectedOption }}">
+    <input type="hidden" id="selectedProducts" name="selectedProducts" value="{{ form.selectedProducts }}">
     <input type="hidden" name="livraison" value="1">
 
     <section class="wizard-hero">
         <p class="hero-kicker">Demande de devis</p>
         <h1>Composez votre animation événementielle</h1>
         <p class="hero-subtitle">
-            Choisissez vos animations, ajoutez vos options, puis recevez une proposition adaptée à votre événement.
+            Choisissez vos animations, décors et livres d’or, puis recevez une proposition adaptée à votre événement.
         </p>
     </section>
 
@@ -27,7 +28,6 @@
             <span class="progress-dot" data-step="2">2</span>
             <span class="progress-dot" data-step="3">3</span>
             <span class="progress-dot" data-step="4">4</span>
-            <span class="progress-dot" data-step="5">5</span>
         </div>
     </section>
 
@@ -37,11 +37,13 @@
             <section class="wizard-step active" data-title="Prestation">
                 <div class="step-header">
                     <p class="step-label">Étape 1</p>
-                    <h2 id="animation-choice-title" tabindex="-1">Quelle animation souhaitez-vous ?</h2>
+                    <h2 id="animation-choice-title" tabindex="-1">Quelles prestations souhaitez-vous ?</h2>
                     <p>Sélectionnez une ou plusieurs prestations. Les combinaisons permettent d’obtenir une proposition plus avantageuse.</p>
                 </div>
 
-                <p class="selection-helper">Cliquez sur une ou plusieurs cartes pour sélectionner vos prestations.</p>
+                <p class="selection-helper">
+                    <a href="#decors-livres-or">Voir les décors et livres d’or</a>
+                </p>
 
                 <div class="choice-grid product-grid">
                     <article class="choice-card product-card selectable-image" data-value="Photobooth" data-title="Photobooth">
@@ -99,6 +101,26 @@
                     </article>
                 </div>
 
+                <div class="step-header compact-step-header general-options-header" id="decors-livres-or">
+                    <h3>Décors et livres d’or</h3>
+                    <p>Choisissez-les seuls ou ajoutez-les à votre animation.</p>
+                </div>
+                <div class="single-line-options general-options-list">
+                    {% if xxl_product %}
+                        {% include "app/partials/panneaux_xxl.html" with actif=form.avec_panneaux %}
+                    {% endif %}
+                    {% for product in autonomous_products %}
+                        <button type="button" class="choice-card option-card general-option line-option-card"
+                                data-value="{{ product.code }}" data-title="{{ product.name }}" aria-pressed="false">
+                            {% if product.image_url %}<img src="{{ product.image_url }}" alt="">{% endif %}
+                            <span class="choice-content option-line-main">
+                                <strong>{{ product.name }}</strong>
+                                <span>{{ product.description }}</span>
+                            </span>
+                        </button>
+                    {% endfor %}
+                </div>
+
                 <div class="multi-offer-banner">
                     <div class="offer-badge">Astuce</div>
                     <strong>Combinez plusieurs animations</strong>
@@ -112,15 +134,11 @@
                 </div>
             </section>
 
-            <section class="wizard-step" data-title="Options liées">
+            <section class="wizard-step" data-title="Options liées" id="relatedOptionsStep">
                 <div class="step-header compact-step-header">
                     <p class="step-label">Étape 2</p>
                     <h2>Options liées</h2>
                     <p>Les options ci-dessous s’affichent selon les animations sélectionnées.</p>
-                </div>
-
-                <div class="empty-related-options" id="emptyRelatedOptions">
-                    Sélectionnez d’abord une animation à l’étape précédente pour voir les options compatibles.
                 </div>
 
    <div class="related-options-stack clean-options-stack">
@@ -263,73 +281,14 @@
             </div>
             </section>
 
-            <section class="wizard-step" data-title="Options générales">
-                <div class="step-header compact-step-header">
-                    <p class="step-label">Étape 3</p>
-                    <h2>Options générales</h2>
-                    <p>Ajoutez les éléments utiles pour renforcer l’expérience de vos invités.</p>
-                </div>
-
-                <div class="single-line-options general-options-list">
-                    {% include "app/partials/panneaux_xxl.html" with actif=form.avec_panneaux %}
-                    <article class="choice-card option-card selectable-option general-option line-option-card" data-value="PanneauFontaine" data-title="Panneau fontaine" data-for="all">
-                        <img src="{% static 'img/Panneau-fontaine.jpg' %}" alt="Panneau fontaine">
-                        <div class="choice-content option-line-main">
-                            <strong>Panneau fontaine</strong>
-                            <span>Entrée premium</span>
-                        </div>
-                    </article>
-
-                    <article class="choice-card option-card selectable-option general-option line-option-card" data-value="Phonebooth" data-title="Livre d’or audio" data-for="all">
-                        <img src="{% static 'img/phonebooth.jpg' %}" alt="Livre d’or audio">
-                        <div class="choice-content option-line-main">
-                            <strong>Livre d’or audio</strong>
-                            <span>Messages vocaux</span>
-                        </div>
-                    </article>
-
-                    <article class="choice-card option-card selectable-option general-option line-option-card" data-value="VideoLivreOr" data-title="Livre d’or vidéo" data-for="all">
-                        <img src="{% static 'img/Livre-dor-video.jpg' %}" alt="Livre d’or vidéo">
-                        <div class="choice-content option-line-main">
-                            <strong>Livre d’or vidéo</strong>
-                            <span>Messages vidéo</span>
-                        </div>
-                    </article>
-
-                    <article class="choice-card option-card selectable-option general-option line-option-card" data-value="LivreOr" data-title="Livre d’or" data-for="all">
-                        <img src="{% static 'img/Livre-dor.jpg' %}" alt="Livre d’or">
-                        <div class="choice-content option-line-main">
-                            <strong>Livre d’or</strong>
-                            <span>Souvenir écrit</span>
-                        </div>
-                    </article>
-
-                    <article class="choice-card option-card selectable-option general-option line-option-card" data-value="PanneauBienvenue" data-title="Panneau bienvenue" data-for="all">
-                        <img src="{% static 'img/Welcomeboard.jpg' %}" alt="Panneau bienvenue">
-                        <div class="choice-content option-line-main">
-                            <strong>Panneau bienvenue</strong>
-                            <span>Accueil personnalisé</span>
-                        </div>
-                    </article>
-
-                    <article class="choice-card option-card selectable-option general-option line-option-card" data-value="Holo3D" data-title="Hologramme 3D" data-for="all">
-                        <img src="{% static 'img/3dHolo.jpg' %}" alt="Hologramme 3D">
-                        <div class="choice-content option-line-main">
-                            <strong>Hologramme 3D</strong>
-                            <span>Effet visuel</span>
-                        </div>
-                    </article>
-                </div>
-            </section>
-
             <section class="wizard-step" data-title="Durée">
                 <div class="step-header">
-                    <p class="step-label">Étape 4</p>
+                    <p class="step-label">Étape 3</p>
                     <h2>Durée de présence</h2>
                     <p>Choisissez la durée souhaitée, de 3h à 7h.</p>
                 </div>
 
-                <div class="included-mini-line">
+                <div class="included-mini-line" id="boothInclusions">
                     <span>Livraison</span>
                     <span>Installation</span>
                     <span>Animateur</span>
@@ -364,7 +323,7 @@
 
             <section class="wizard-step" data-title="Informations">
                 <div class="step-header">
-                    <p class="step-label">Étape 5</p>
+                    <p class="step-label">Étape 4</p>
                     <h2>Dernière étape : vos informations</h2>
                     <p>Complétez vos coordonnées pour recevoir votre devis personnalisé.</p>
                 </div>
@@ -856,15 +815,26 @@
         margin-bottom: 8px;
     }
 
-    .empty-related-options {
+    .general-options-header {
+        margin-top: 24px;
+        scroll-margin-top: 86px;
+    }
+
+    .selection-helper a {
+        color: inherit;
+        text-decoration: underline;
+    }
+
+    .general-option {
+        width: 100%;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+    }
+
+    .progress-dot[hidden],
+    .included-mini-line[hidden] {
         display: none;
-        padding: 16px;
-        border-radius: 18px;
-        background: rgba(255, 255, 255, 0.07);
-        border: 1px dashed rgba(244, 220, 127, 0.45);
-        color: #fff8d8;
-        font-weight: 800;
-        line-height: 1.4;
     }
 
     .clean-options-stack {
@@ -1496,6 +1466,7 @@
 document.addEventListener("DOMContentLoaded", function () {
     const form = document.getElementById("monFormulaire");
     const steps = Array.from(document.querySelectorAll(".wizard-step"));
+    const contactStep = steps[steps.length - 1];
     const progressFill = document.getElementById("progressFill");
     const progressDots = Array.from(document.querySelectorAll(".progress-dot"));
 
@@ -1505,6 +1476,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const formMessage = document.getElementById("formMessage");
 
     const selectedImagesInput = document.getElementById("selectedImages");
+    const selectedProductsInput = document.getElementById("selectedProducts");
     const selectedOptionInput = document.getElementById("selectedOption");
 
     const summaryProducts = document.getElementById("summaryProducts");
@@ -1518,7 +1490,10 @@ document.addEventListener("DOMContentLoaded", function () {
     const typeEntreprise = document.getElementById("id_entreprise");
     const nomPrenomRow = document.getElementById("nomPrenomRow");
     const raisonSocialeRow = document.getElementById("raisonSocialeRow");
-    const emptyRelatedOptions = document.getElementById("emptyRelatedOptions");
+    const relatedOptionsStep = document.getElementById("relatedOptionsStep");
+    const boothInclusions = document.getElementById("boothInclusions");
+    const panelSelected = document.getElementById("avec_panneaux");
+    const panelQuantity = document.getElementById("panneaux_xxl");
 
     let currentStep = 0;
 
@@ -1538,6 +1513,10 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    function getStandaloneProducts() {
+        return Array.from(document.querySelectorAll(".general-option.selected"));
+    }
+
     function getSelectedOptionCards() {
         return Array.from(document.querySelectorAll(".selectable-option.selected"));
     }
@@ -1545,12 +1524,6 @@ document.addEventListener("DOMContentLoaded", function () {
     function getSelectedOptionValues() {
         return getSelectedOptionCards().map(function (card) {
             return card.dataset.value;
-        });
-    }
-
-    function getSelectedOptionTitles() {
-        return getSelectedOptionCards().map(function (card) {
-            return card.dataset.title || card.dataset.value;
         });
     }
 
@@ -1613,23 +1586,29 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function setStep(index) {
-        currentStep = Math.max(0, Math.min(index, steps.length - 1));
+        const availableSteps = steps.filter(function (step) {
+            return !step.hidden;
+        });
+        currentStep = Math.max(0, Math.min(index, availableSteps.length - 1));
 
         steps.forEach(function (step, stepIndex) {
-            step.classList.toggle("active", stepIndex === currentStep);
+            const position = availableSteps.indexOf(step);
+            step.classList.toggle("active", position === currentStep);
+            const dot = progressDots[stepIndex];
+            dot.hidden = position === -1;
+            dot.classList.toggle("active", position === currentStep);
+            dot.classList.toggle("done", position >= 0 && position < currentStep);
+            dot.textContent = position + 1;
+            step.querySelector(".step-label").textContent = "Étape " + (position + 1);
         });
 
-        progressDots.forEach(function (dot, dotIndex) {
-            dot.classList.toggle("active", dotIndex === currentStep);
-            dot.classList.toggle("done", dotIndex < currentStep);
-        });
-
-        const progress = ((currentStep + 1) / steps.length) * 100;
+        const progress = ((currentStep + 1) / availableSteps.length) * 100;
         progressFill.style.width = progress + "%";
 
         prevButton.style.display = currentStep === 0 ? "none" : "inline-flex";
-        nextButton.style.display = currentStep === steps.length - 1 ? "none" : "inline-flex";
-        submitButton.style.display = currentStep === steps.length - 1 ? "inline-flex" : "none";
+        const onLastStep = currentStep === availableSteps.length - 1;
+        nextButton.style.display = onLastStep ? "none" : "inline-flex";
+        submitButton.style.display = onLastStep ? "inline-flex" : "none";
 
         setMessage("");
         updateSummary();
@@ -1638,13 +1617,14 @@ document.addEventListener("DOMContentLoaded", function () {
     function validateCurrentStep() {
         clearInvalidFields();
 
-        if (currentStep === 0 && getSelectedProducts().length === 0) {
+        const hasStandaloneSelection = panelSelected?.checked || getStandaloneProducts().length > 0;
+        if (getSelectedProducts().length === 0 && !hasStandaloneSelection) {
             setMessage("Veuillez sélectionner au moins une prestation.");
             return false;
         }
 
-        if (currentStep === steps.length - 1) {
-            const requiredFields = Array.from(steps[currentStep].querySelectorAll("[required]"));
+        if (contactStep.classList.contains("active")) {
+            const requiredFields = Array.from(contactStep.querySelectorAll("[required]"));
             const invalidFields = requiredFields.filter(function (field) {
                 return !field.checkValidity();
             });
@@ -1722,12 +1702,9 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
 
-        if (emptyRelatedOptions) {
-            emptyRelatedOptions.style.display = visibleGroupCount === 0 ? "block" : "none";
-        }
-
-        updateSelectedInputs();
-        updateSummary();
+        relatedOptionsStep.hidden = visibleGroupCount === 0;
+        boothInclusions.hidden = selectedProducts.length === 0;
+        setStep(0);
     }
 
     function updateQuantityDisplay(inputId) {
@@ -1765,27 +1742,32 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function updateSelectedInputs() {
         selectedImagesInput.value = getSelectedProductValues().join(",");
+        selectedProductsInput.value = getStandaloneProducts().map(card => card.dataset.value).join(",");
         selectedOptionInput.value = getSelectedOptionValues().join(",");
     }
 
     function updateSummary() {
         const productTitles = getSelectedProductTitles();
-        const optionTitles = getSelectedOptionTitles();
+        productTitles.push(...getStandaloneProducts().map(card => card.dataset.title));
+        if (panelSelected?.checked) {
+            productTitles.push("Panneau XXL × " + panelQuantity.value);
+        }
+        const optionTitles = getSelectedOptionCards().map(card => card.dataset.title);
         const quantityOptions = getQuantityOptionsForSummary();
 
         summaryProducts.textContent = productTitles.length > 0 ? productTitles.join(" + ") : "À choisir";
         summaryDuration.textContent = heureRange.value + " h";
 
         const allOptions = quantityOptions.concat(optionTitles);
-        if (document.getElementById("avec_panneaux").checked) {
-            allOptions.push("Panneau XXL × " + document.getElementById("panneaux_xxl").value);
-        }
         summaryOptions.textContent = allOptions.length > 0 ? allOptions.join(" | ") : "Aucune";
 
         if (heureValue) {
             heureValue.textContent = heureRange.value;
         }
 
+        document.querySelectorAll(".general-option").forEach(function (card) {
+            card.setAttribute("aria-pressed", String(card.classList.contains("selected")));
+        });
         updateSelectedInputs();
     }
 
@@ -1793,11 +1775,10 @@ document.addEventListener("DOMContentLoaded", function () {
         card.addEventListener("click", function () {
             card.classList.toggle("selected");
             updateRelatedOptionsVisibility();
-            updateSummary();
         });
     });
 
-    document.querySelectorAll(".selectable-option").forEach(function (card) {
+    document.querySelectorAll(".selectable-option, .general-option").forEach(function (card) {
         card.addEventListener("click", function () {
             card.classList.toggle("selected");
             updateSummary();
@@ -1879,8 +1860,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     });
 
-    document.getElementById("avec_panneaux").addEventListener("change", updateSummary);
-    document.getElementById("panneaux_xxl").addEventListener("change", updateSummary);
+    panelSelected?.addEventListener("change", updateSummary);
+    panelQuantity?.addEventListener("change", updateSummary);
 
     form.addEventListener("submit", function (event) {
         if (!validateCurrentStep()) {
@@ -1910,6 +1891,17 @@ document.addEventListener("DOMContentLoaded", function () {
         const params = new URLSearchParams(window.location.search);
         const requestedProducts = getRequestedValues("prestations");
         const requestedOptions = getRequestedValues("options");
+        const requestedStandalone = getRequestedValues("produits");
+        if (requestedOptions.length || requestedStandalone.length) {
+            const codes = requestedOptions.concat(requestedStandalone);
+            document.querySelectorAll(".general-option").forEach(function (card) {
+                card.classList.toggle("selected", codes.includes(card.dataset.value));
+            });
+        }
+        if (panelSelected && requestedStandalone.includes("panneaux_xxl")) {
+            panelSelected.checked = true;
+            panelSelected.dispatchEvent(new Event("change"));
+        }
 
         if (requestedProducts.length > 0) {
             document.querySelectorAll(".selectable-image").forEach(function (card) {
@@ -1961,7 +1953,8 @@ document.addEventListener("DOMContentLoaded", function () {
     // Restaurer les cartes après « Modifier ma demande » avant de recalculer le résumé.
     [
         [".selectable-image", selectedImagesInput.value],
-        [".selectable-option", selectedOptionInput.value]
+        [".selectable-option", selectedOptionInput.value],
+        [".general-option", [selectedProductsInput.value, selectedOptionInput.value].join(",")]
     ].forEach(function ([selector, savedValue]) {
         const values = savedValue.split(",").filter(Boolean);
         document.querySelectorAll(selector).forEach(function (card) {
@@ -1982,8 +1975,6 @@ document.addEventListener("DOMContentLoaded", function () {
     applySelectionsFromUrl();
     toggleClientType();
     updateRelatedOptionsVisibility();
-    updateSummary();
-    setStep(0);
 });
 </script>
 

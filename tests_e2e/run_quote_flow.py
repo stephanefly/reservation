@@ -132,9 +132,21 @@ def run_browser(base_url):
             assert page.goto(base_url + "/").ok
             assert analytics_events() == ["page_view"]
             assert google_tag_requests
+            audio = page.get_by_role("button", name="Livre d’or audio")
+            assert audio.is_visible()
+            page.locator("#nextStep").click()
+            assert "au moins une prestation" in page.locator("#formMessage").inner_text()
+            audio.press("Space")
+            assert audio.get_attribute("aria-pressed") == "true"
+            assert page.locator("#selectedProducts").input_value() == "Phonebooth"
+            assert page.locator("#selectedOption").input_value() == ""
+            assert "Livre d’or audio" in page.locator("#summaryProducts").inner_text()
+            page.locator("#nextStep").click()
+            assert page.locator(".wizard-step.active").get_attribute("data-title") == "Durée"
+            page.locator("#prevStep").click()
+            assert audio.get_attribute("aria-pressed") == "true"
+            audio.click()
             page.locator('.selectable-image[data-value="Photobooth"]').click()
-            page.locator("#nextStep").click()
-            page.locator("#nextStep").click()
             page.locator(".panneaux-option img").scroll_into_view_if_needed()
             page.wait_for_function(
                 "document.querySelector('.panneaux-option img').naturalWidth > 0"
@@ -145,10 +157,12 @@ def run_browser(base_url):
                 assert page.locator("#panneaux_xxl").input_value() == str(quantity)
                 assert f"{price} €" in page.locator(".panneaux-selection").inner_text()
             page.locator('.panneau-choice[data-quantite="0"]').click()
-            assert "Panneau XXL" not in page.locator("#summaryOptions").inner_text()
+            assert "Panneau XXL" not in page.locator("#summaryProducts").inner_text()
             page.locator(".panneaux-toggle").click()
             assert page.locator("#panneaux_xxl").input_value() == "4"
             page.screenshot(path=str(RESULTS / "option-client.png"))
+            page.locator("#nextStep").click()
+            assert page.locator("#relatedOptionsStep").is_visible()
             page.locator("#nextStep").click()
             page.locator("#nextStep").click()
             fields = {
@@ -171,7 +185,7 @@ def run_browser(base_url):
             assert page.locator('.selectable-image[data-value="Photobooth"]').evaluate(
                 "(card) => card.classList.contains('selected')"
             )
-            for _ in range(4):
+            for _ in range(3):
                 page.locator("#nextStep").click()
             page.locator("#submitStep").click()
             page.locator("#btn-confirm").click()

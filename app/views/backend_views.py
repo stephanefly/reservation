@@ -12,7 +12,12 @@ from django.views.decorators.http import require_http_methods
 from django.http import HttpResponse, HttpResponseBadRequest
 from app.module.data_bdd.panneau_xxl import TARIFS_PANNEAUX, QUANTITE_PAR_DEFAUT, quantite_panneaux, appliquer_panneaux
 from django.shortcuts import render
+from django.db import transaction
 from django.db.models import Q
+from app.module.data_bdd.catalogue_products import (
+    GENERAL_PRODUCT_CODES, PROMOTED_PRODUCT_CODES, XXL_CODE, quote_product_lines, selected_catalogue_products,
+)
+from quote_control.models import CatalogEntry
 from datetime import timedelta
 from django.utils import timezone
 from app.models import EmailMailboxCheck
@@ -35,7 +40,7 @@ def lst_devis(request):
         'event_product',
         'event_option',
         'event_acompte',
-    ).order_by('-created_at')
+    ).prefetch_related('quote_product_lines').order_by('-created_at')
     all_event = event_queryset[:15]
 
     # Appliquer les filtres dynamiquement
@@ -99,32 +104,52 @@ def info_event(request, id):
         ),
         id=id,
     )
-    return render(request, 'app/backend/info_event.html', {'event': event,
-        'quantites_panneaux': TARIFS_PANNEAUX.items(),
-        'panneaux_choisis': getattr(event.event_option, "panneaux_xxl", 0) or QUANTITE_PAR_DEFAUT,
+    product_lines = quote_product_lines(event)
+    entries = CatalogEntry.objects.filter(code__in=PROMOTED_PRODUCT_CODES, kind="product")
+    option = event.event_option
+    general_products = []
+    for entry in entries:
+        if entry.code not in GENERAL_PRODUCT_CODES:
+            continue
+        selected = getattr(option, entry.code, False)
+        if not (entry.active or selected):
+            continue
+        line = product_lines.get(entry.code)
+        general_products.append({
+            "code": entry.code,
+            "name": line.label if line else entry.name,
+            "selected": selected,
+            "amount": line.amount if line else (
+                getattr(option, f"prix_base_{entry.code}")() if selected else entry.price
+            ),
+            "discount": (line.discount if line else getattr(option, f"{entry.code}_reduc_prix", 0)) or 0,
+        })
+    saved_quantity = getattr(option, "panneaux_xxl", 0)
+    xxl_product = next((entry for entry in entries if entry.code == XXL_CODE), None)
+    panel_prices = dict(TARIFS_PANNEAUX)
+    if saved_quantity:
+        panel_prices[saved_quantity] = option.panneaux_forfait
+    return render(request, 'app/backend/info_event.html', {
+        'event': event,
+        'general_products': general_products,
+        'show_xxl': bool(saved_quantity or (xxl_product and xxl_product.active)),
+        'quantites_panneaux': panel_prices.items(),
+        'panneaux_choisis': saved_quantity or QUANTITE_PAR_DEFAUT,
     })
 
 
 @require_http_methods(["POST"])
 def update_event(request, id):
-    event = get_object_or_404(
-        Event.objects.select_related(
-            'client',
-            'event_details',
-            'event_product',
-            'event_option',
-            'event_template',
-            'event_post_presta',
-        ),
-        id=id,
-    )
-    if "panneaux_form" in request.POST:
-        try:
-            quantite = quantite_panneaux(request.POST)
-            appliquer_panneaux(event.event_option, quantite, request.POST.get("panneaux_remise"))
-        except ValueError as error:
-            return HttpResponseBadRequest(str(error))
-    update_data(event, request)
+    try:
+        with transaction.atomic():
+            event = get_object_or_404(Event.objects.select_for_update(), id=id)
+            previous_products = selected_catalogue_products(event.event_option)
+            if "panneaux_form" in request.POST:
+                quantite = quantite_panneaux(request.POST)
+                appliquer_panneaux(event.event_option, quantite, request.POST.get("panneaux_remise"))
+            update_data(event, request, previous_products)
+    except ValueError as error:
+        return HttpResponseBadRequest(str(error))
     return redirect('info_event', id=event.id)
 
 

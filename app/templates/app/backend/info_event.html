@@ -248,7 +248,7 @@
                             <span class="event-panel__icon"><i class="fas fa-camera-retro"></i></span>
                             <div>
                                 <h2>Produits</h2>
-                                <p class="event-panel__subtitle">Sélectionnez les bornes incluses dans la prestation.</p>
+                                <p class="event-panel__subtitle">Sélectionnez les bornes, décors et livres d’or du devis.</p>
                             </div>
                         </div>
                     </div>
@@ -260,6 +260,23 @@
                         <label class="event-product-card"><input type="checkbox" name="voguebooth" {% if event.event_product.voguebooth %}checked{% endif %}> Voguebooth</label>
                         <label class="event-product-card"><input type="checkbox" name="ipadbooth" {% if event.event_product.ipadbooth %}checked{% endif %}> iPadbooth</label>
                         <label class="event-product-card"><input type="checkbox" name="airbooth" {% if event.event_product.airbooth %}checked{% endif %}> Airbooth</label>
+                    </div>
+
+                    <div class="event-options">
+                        {% for product in general_products %}
+                            <div class="event-option-row">
+                                <label class="event-option-toggle">
+                                    <input type="checkbox" name="{{ product.code }}" {% if product.selected %}checked{% endif %}>
+                                    {{ product.name }} · {{ product.amount }} €
+                                </label>
+                                <div class="event-option-control">
+                                    <label for="{{ product.code }}_reduc_prix">Remise (€)</label>
+                                    <input id="{{ product.code }}_reduc_prix" type="number" min="0"
+                                           name="{{ product.code }}_reduc_prix" value="{{ product.discount }}" inputmode="numeric">
+                                </div>
+                            </div>
+                        {% endfor %}
+                        {% if show_xxl %}{% include "app/partials/panneaux_xxl.html" with actif=event.event_option.panneaux_xxl interne=True %}{% endif %}
                     </div>
                 </section>
 
@@ -304,32 +321,8 @@
                         </div>
 
                         <div class="event-option-row">
-                            <label class="event-option-toggle"><input type="checkbox" name="Phonebooth" {% if event.event_option.Phonebooth %}checked{% endif %}> Phonebooth</label>
-                            <div class="event-option-control"><label for="Phonebooth_reduc_prix">Remise (€)</label><input id="Phonebooth_reduc_prix" type="number" min="0" name="Phonebooth_reduc_prix" value="{{ event.event_option.Phonebooth_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
-                        </div>
-                        <div class="event-option-row">
-                            <label class="event-option-toggle"><input type="checkbox" name="LivreOr" {% if event.event_option.LivreOr %}checked{% endif %}> Livre d'or</label>
-                            <div class="event-option-control"><label for="LivreOr_reduc_prix">Remise (€)</label><input id="LivreOr_reduc_prix" type="number" min="0" name="LivreOr_reduc_prix" value="{{ event.event_option.LivreOr_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
-                        </div>
-                        <div class="event-option-row">
                             <label class="event-option-toggle"><input type="checkbox" name="Fond360" {% if event.event_option.Fond360 %}checked{% endif %}> Fond 360</label>
                             <div class="event-option-control"><label for="Fond360_reduc_prix">Remise (€)</label><input id="Fond360_reduc_prix" type="number" min="0" name="Fond360_reduc_prix" value="{{ event.event_option.Fond360_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
-                        </div>
-                        <div class="event-option-row">
-                            <label class="event-option-toggle"><input type="checkbox" name="PanneauBienvenue" {% if event.event_option.PanneauBienvenue %}checked{% endif %}> Panneau de bienvenue</label>
-                            <div class="event-option-control"><label for="PanneauBienvenue_reduc_prix">Remise (€)</label><input id="PanneauBienvenue_reduc_prix" type="number" min="0" name="PanneauBienvenue_reduc_prix" value="{{ event.event_option.PanneauBienvenue_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
-                        </div>
-                        <div class="event-option-row">
-                            <label class="event-option-toggle"><input type="checkbox" name="Holo3D" {% if event.event_option.Holo3D %}checked{% endif %}> Holo 3D</label>
-                            <div class="event-option-control"><label for="Holo3D_reduc_prix">Remise (€)</label><input id="Holo3D_reduc_prix" type="number" min="0" name="Holo3D_reduc_prix" value="{{ event.event_option.Holo3D_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
-                        </div>
-                        <div class="event-option-row">
-                            <label class="event-option-toggle"><input type="checkbox" name="PanneauFontaine" {% if event.event_option.PanneauFontaine %}checked{% endif %}> Panneau fontaine</label>
-                            <div class="event-option-control"><label for="PanneauFontaine_reduc_prix">Remise (€)</label><input id="PanneauFontaine_reduc_prix" type="number" min="0" name="PanneauFontaine_reduc_prix" value="{{ event.event_option.PanneauFontaine_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
-                        </div>
-                        <div class="event-option-row">
-                            <label class="event-option-toggle"><input type="checkbox" name="VideoLivreOr" {% if event.event_option.VideoLivreOr %}checked{% endif %}> Vidéo livre d'or</label>
-                            <div class="event-option-control"><label for="VideoLivreOr_reduc_prix">Remise (€)</label><input id="VideoLivreOr_reduc_prix" type="number" min="0" name="VideoLivreOr_reduc_prix" value="{{ event.event_option.VideoLivreOr_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
                         </div>
                         <div class="event-option-row">
                             <label class="event-option-toggle"><input type="checkbox" name="PhotographeVoguebooth" {% if event.event_option.PhotographeVoguebooth %}checked{% endif %}> Photographe Voguebooth</label>
@@ -343,7 +336,6 @@
                             <label class="event-option-toggle"><input type="checkbox" name="DecorVoguebooth" {% if event.event_option.DecorVoguebooth %}checked{% endif %}> Décor Voguebooth</label>
                             <div class="event-option-control"><label for="DecorVoguebooth_reduc_prix">Remise (€)</label><input id="DecorVoguebooth_reduc_prix" type="number" min="0" name="DecorVoguebooth_reduc_prix" value="{{ event.event_option.DecorVoguebooth_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
                         </div>
-                        {% include "app/partials/panneaux_xxl.html" with actif=event.event_option.panneaux_xxl interne=True %}
                         <div class="event-option-row">
                             <div class="event-option-control"><label for="magnets">Quantité de magnets</label><input id="magnets" type="number" min="0" name="magnets" value="{{ event.event_option.magnets|default_if_none:0 }}" inputmode="numeric"></div>
                             <div class="event-option-control"><label for="magnets_reduc_prix">Remise (€)</label><input id="magnets_reduc_prix" type="number" min="0" name="magnets_reduc_prix" value="{{ event.event_option.magnets_reduc_prix|default_if_none:0 }}" inputmode="numeric"></div>
@@ -365,14 +357,14 @@
                             <span class="event-panel__icon"><i class="fas fa-euro-sign"></i></span>
                             <div>
                                 <h2>Tarification</h2>
-                                <p class="event-panel__subtitle">Le prix proposé est recalculé à la sauvegarde avec les options et la livraison.</p>
+                                <p class="event-panel__subtitle">Le prix proposé est recalculé à la sauvegarde avec les produits, les options et la livraison.</p>
                             </div>
                         </div>
                     </div>
 
                     <div class="event-form-grid event-form-grid--three">
                         <div class="event-field">
-                            <label for="prix_brut">Prix brut (€)</label>
+                            <label for="prix_brut">Prix brut des bornes (€)</label>
                             <input id="prix_brut" type="number" min="0" name="prix_brut" value="{{ event.prix_brut|default:0 }}" inputmode="numeric">
                         </div>
                         <div class="event-field">

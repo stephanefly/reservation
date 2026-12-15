@@ -1,5 +1,6 @@
 """Décision et calcul de devis : aucune écriture DB ni envoi de mail ici."""
 
+from app.module.data_bdd.catalogue_products import quote_product_lines
 from app.module.data_bdd.event_pricing import calculate_option_total, OPTION_NAMES
 from django.db import DatabaseError
 from app.module.data_bdd.price import PRIX_PRODUITS
@@ -53,11 +54,12 @@ def match_pack(event, selection):
     return None
 
 
-def included_option_price(event, pack):
+def included_items_price(event, options, quantities, product_lines):
     total = 0
-    for option in pack[3]:
-        total += getattr(event.event_option, "prix_base_" + option)()
-    for option, quantity in pack[4]:
+    for option in options:
+        line = product_lines.get(option)
+        total += line.amount if line else getattr(event.event_option, "prix_base_" + option)()
+    for option, quantity in quantities:
         total += getattr(event.event_option, "prix_base_" + option)(quantity)
     return total
 
@@ -92,7 +94,8 @@ def analyse_quote(event, config, preview=False):
     try:
         product_list = sum(PRIX_PRODUITS[key + "3h" if duration == 3
             and key + "3h" in PRIX_PRODUITS else key] for key in selection)
-        total_options = calculate_option_total(event.event_option)
+        product_lines = quote_product_lines(event)
+        total_options = calculate_option_total(event.event_option, product_lines)
         delivery, _ = calcul_prix_distance(event)
     except (ValueError, TypeError, KeyError, AttributeError):
         return {"eligible": False, "reason": "Tarification à vérifier"}
@@ -102,7 +105,7 @@ def analyse_quote(event, config, preview=False):
         try:
             from .catalog_engine import analyse_catalog_quote
             return analyse_catalog_quote(
-                event, selection, duration, product_list, total_options, delivery,
+                event, selection, duration, product_list, total_options, delivery, product_lines,
             )
         except (DatabaseError, ValueError, TypeError, AttributeError):
             return {"eligible": False, "reason": "Catalogue indisponible : devis manuel"}
@@ -120,7 +123,7 @@ def analyse_quote(event, config, preview=False):
             return {"eligible": False, "reason": OPTIONS_MANUAL_REASON}
         try:
             target_price = int(config.pack_prices.get(pack_key, pack[5]))
-            discount_pack = product_list + included_option_price(event, pack) - target_price
+            discount_pack = product_list + included_items_price(event, pack[3], pack[4], product_lines) - target_price
         except (ValueError, TypeError, AttributeError):
             return {"eligible": False, "reason": "Prix du pack invalide"}
         if discount_pack < 0:

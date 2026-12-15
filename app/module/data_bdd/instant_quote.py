@@ -4,7 +4,7 @@ La source RECOMMANDATION et les entreprises restent en traitement manuel.
 Aucun paiement ni signature ne sont déclenchés ici.
 """
 
-from app.module.data_bdd.event_pricing import calculate_option_total
+from app.module.data_bdd.event_pricing import calculate_event_options_and_products
 from app.module.data_bdd.price import PRIX_PRODUITS
 from app.module.devis_pdf.make_table import calcul_prix_distance
 
@@ -64,7 +64,7 @@ def calculer_devis_instantane(event):
     elif duree != 3 and len(selection) > 1 and prix_brut == 1100:
         reduction = 250
 
-    options = calculate_option_total(event.event_option)
+    options = calculate_event_options_and_products(event)
     livraison, _ = calcul_prix_distance(event)
     total = prix_brut - reduction + options + livraison
     if total < 350:

@@ -571,20 +571,23 @@
                     <h2 class="section-title">Prestations sélectionnées</h2>
 
                     <div class="summary-grid">
-                        <div class="summary-item full important">
-                            <span class="summary-label">Animation(s)</span>
-                            <div class="tag-list" data-format-list>
-                                {% if form_data.selectedImages %}
+                        {% if form_data.selectedImages or product_lines or form_data.avec_panneaux %}
+                            <div class="summary-item full important">
+                                <span class="summary-label">Produits</span>
+                                <div class="tag-list" data-format-list>
                                     {{ form_data.selectedImages }}
-                                {% else %}
-                                    Aucune animation sélectionnée
-                                {% endif %}
+                                    {% for line in product_lines %}, {{ line.label }}{% endfor %}
+                                    {% if form_data.avec_panneaux %}
+                                        , Panneau XXL × {{ form_data.panneaux_xxl }} — {{ form_data.panneaux_forfait }} €
+                                    {% endif %}
+                                </div>
                             </div>
-                            <input type="hidden" name="selectedImages" value="{{ form_data.selectedImages }}">
-                        </div>
+                        {% endif %}
+                        <input type="hidden" name="selectedProducts" value="{{ form_data.selectedProducts }}">
+                        <input type="hidden" name="selectedImages" value="{{ form_data.selectedImages }}">
 
                         <div class="summary-item full important">
-    <span class="summary-label">Inclus et options sélectionnées</span>
+    <span class="summary-label">Options liées</span>
 
     <div class="tag-list" data-format-list>
 
@@ -600,11 +603,8 @@
             , MagnetsSimple photos : {{ form_data.MagnetsSimple_range }}
         {% endif %}
 
-        {% if form_data.avec_panneaux %}
-            , Panneau XXL × {{ form_data.panneaux_xxl }} — {{ form_data.panneaux_forfait }} €
-        {% endif %}
-        {% if form_data.selectedOption %}
-            , {{ form_data.selectedOption }}
+        {% if option_labels %}
+            , {{ option_labels }}
         {% endif %}
     </div>
 
@@ -620,6 +620,7 @@
 </div>
                     </div>
 
+                    {% if form_data.selectedImages %}
                     <h2 class="section-title">Inclus dans votre demande</h2>
 
                     <div class="included-panel">
@@ -653,6 +654,8 @@
                         Les réductions sont étudiées selon les animations sélectionnées, la durée, le lieu et les options choisies.
                         Certaines options peuvent être proposées à tarif réduit ou offertes selon le combo retenu.
                     </div>
+
+                    {% endif %}
 
                     {% url 'newsletter:dashboard' as newsletter_url %}
                     {% if newsletter_url %}

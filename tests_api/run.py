@@ -19,7 +19,7 @@ def main():
         sys.modules[name] = package
     settings.configure(
         SECRET_KEY="isolated-tests-only", PRIVATE_API_TOKEN="test-private-token",
-        INSTALLED_APPS=["django.contrib.auth", "django.contrib.contenttypes", "app"], DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
+        INSTALLED_APPS=["django.contrib.auth", "django.contrib.contenttypes", "app", "quote_control"], DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
         LANGUAGE_CODE="fr-fr",
         ROOT_URLCONF="app.urls.private_api_urls", USE_TZ=True, TIME_ZONE="Europe/Paris",
         DEFAULT_AUTO_FIELD="django.db.models.AutoField", MIGRATION_MODULES={"app": None},

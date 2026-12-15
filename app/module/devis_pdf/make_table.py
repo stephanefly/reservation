@@ -1,3 +1,4 @@
+from app.module.data_bdd.catalogue_products import XXL_CODE, quote_product_lines
 from app.module.data_bdd.price import DEPARTEMENT_INCLUS, DEPARTEMENT_PLUS
 
 
@@ -14,9 +15,17 @@ def make_tableau(event):
 
     data_tableau_devis = [['Description', 'Prix unitaire', 'Quantité', 'Réduction', 'Total']]
 
-    ligne_forfait, total_product = prix_ligne_product(event)
-    data_tableau_devis.append(ligne_forfait)
-    total_brut_devis += total_product
+    has_booth = bool(event.event_product.get_selected_booths())
+    if has_booth or event.prix_brut or event.reduc_product:
+        ligne_forfait, total_product = prix_ligne_product(event)
+        data_tableau_devis.append(ligne_forfait)
+        total_brut_devis += total_product
+
+    product_lines = quote_product_lines(event)
+    for line in product_lines.values():
+        total_brut_devis += ajouter_ligne_option(
+            data_tableau_devis, line.label, line.amount, line.quantity, line.discount,
+        )
 
     livraison_details = "\n".join([
         str(event.event_details.date_evenement.strftime('%d/%m/%Y')),
@@ -45,12 +54,13 @@ def make_tableau(event):
 
     total_brut_devis += int_prix_livraison
 
-    data_tableau_devis += [
-        ['Personnalisation', '0 €', '1', "", '0 €'],
-        ['Galerie Web', '0 €', '1', "", '0 €'],
-    ]
+    if has_booth:
+        data_tableau_devis += [
+            ['Personnalisation', '0 €', '1', "", '0 €'],
+            ['Galerie Web', '0 €', '1', "", '0 €'],
+        ]
 
-    data_tableau_devis, total_option = prix_ligne_option(event, data_tableau_devis)
+    data_tableau_devis, total_option = prix_ligne_option(event, data_tableau_devis, product_lines)
     total_brut_devis += total_option
 
     total_net = total_brut_devis - (event.reduc_all or 0)
@@ -110,96 +120,35 @@ def prix_ligne_product(event):
     return ligne_forfait, total
 
 
-def prix_ligne_option(event, data_tableau_devis):
+def prix_ligne_option(event, data_tableau_devis, product_lines=None):
     total = 0
+    product_lines = product_lines or {}
+    option = event.event_option
+    options_fixes = (
+        ("MurFloral", "Mur Floral / Backdrop"),
+        ("Phonebooth", "PhoneBooth"),
+        ("LivreOr", "Livre d'or personnalisé avec table et stylos"),
+        ("Fond360", "Backdrop LightRGB 360"),
+        ("PanneauBienvenue", "Panneau de Bienvenue personnalisé"),
+        ("Holo3D", "Panneau Hologramme 3D"),
+        ("PanneauFontaine", "Panneau de Bienvenue Fontaine"),
+        ("VideoLivreOr", "Livre d'or Vidéo"),
+        ("PhotographeVoguebooth", "Photographe pour le VogueBooth"),
+        ("ImpressionVoguebooth", "Impression pour le VogueBooth"),
+        ("DecorVoguebooth", "Décor personnalisé pour le VogueBooth"),
+    )
 
-    options_fixes = [
-        (
-            "Mur Floral / Backdrop",
-            event.event_option.MurFloral,
-            event.event_option.prix_base_MurFloral(),
-            event.event_option.MurFloral_reduc_prix,
-        ),
-        (
-            "PhoneBooth",
-            event.event_option.Phonebooth,
-            event.event_option.prix_base_Phonebooth(),
-            event.event_option.Phonebooth_reduc_prix,
-        ),
-        (
-            "Livre d'or personnalisé avec table et stylos",
-            event.event_option.LivreOr,
-            event.event_option.prix_base_LivreOr(),
-            event.event_option.LivreOr_reduc_prix,
-        ),
-        (
-            "Backdrop LightRGB 360",
-            event.event_option.Fond360,
-            event.event_option.prix_base_Fond360(),
-            event.event_option.Fond360_reduc_prix,
-        ),
-        (
-            "Panneau de Bienvenue personnalisé",
-            event.event_option.PanneauBienvenue,
-            event.event_option.prix_base_PanneauBienvenue(),
-            event.event_option.PanneauBienvenue_reduc_prix,
-        ),
-        (
-            "Panneau Hologramme 3D",
-            event.event_option.Holo3D,
-            event.event_option.prix_base_Holo3D(),
-            event.event_option.Holo3D_reduc_prix,
-        ),
-        (
-            "Panneau de Bienvenue Fontaine",
-            event.event_option.PanneauFontaine,
-            event.event_option.prix_base_PanneauFontaine(),
-            event.event_option.PanneauFontaine_reduc_prix,
-        ),
-        (
-            "Livre d'or Vidéo",
-            event.event_option.VideoLivreOr,
-            event.event_option.prix_base_VideoLivreOr(),
-            event.event_option.VideoLivreOr_reduc_prix,
-        ),
-        (
-            "Photographe pour le VogueBooth",
-            event.event_option.PhotographeVoguebooth,
-            event.event_option.prix_base_PhotographeVoguebooth(),
-            event.event_option.PhotographeVoguebooth_reduc_prix,
-        ),
-        (
-            "Impression pour le VogueBooth",
-            event.event_option.ImpressionVoguebooth,
-            event.event_option.prix_base_ImpressionVoguebooth(),
-            event.event_option.ImpressionVoguebooth_reduc_prix,
-        ),
-        (
-            "Décor personnalisé pour le VogueBooth",
-            event.event_option.DecorVoguebooth,
-            event.event_option.prix_base_DecorVoguebooth(),
-            event.event_option.DecorVoguebooth_reduc_prix,
-        ),
-    ]
-
-    for nom, condition, prix_base, reduc_prix in options_fixes:
-        if condition:
+    for code, label in options_fixes:
+        if code not in product_lines and getattr(option, code):
             total += ajouter_ligne_option(
-                data_tableau_devis=data_tableau_devis,
-                description=nom,
-                prix_total=prix_base,
-                quantite=1,
-                reduction=reduc_prix
+                data_tableau_devis, label, getattr(option, f"prix_base_{code}")(),
+                1, getattr(option, f"{code}_reduc_prix"),
             )
 
-    option = event.event_option
-    if option.panneaux_xxl:
+    if XXL_CODE not in product_lines and option.panneaux_xxl:
         total += ajouter_ligne_option(
-            data_tableau_devis=data_tableau_devis,
-            description="Panneau XXL",
-            prix_total=option.panneaux_forfait,
-            quantite=option.panneaux_xxl,
-            reduction=option.panneaux_remise,
+            data_tableau_devis, "Panneau XXL", option.panneaux_forfait,
+            option.panneaux_xxl, option.panneaux_remise,
         )
 
     if event.event_option.magnets:

@@ -1081,7 +1081,7 @@
         <div class="brochure-section-head">
             <h2>Personnalisez votre expérience</h2>
             <p>
-                Décors, animations et souvenirs : découvrez les options disponibles pour rendre votre événement unique. Nous adaptons le devis à votre date, votre lieu et la formule choisie.
+                Réservez un décor ou un livre d’or seul ou avec une animation.
             </p>
         </div>
 
@@ -1097,7 +1097,7 @@
                     <h3>{{ option.name }}</h3>
                     <p>{{ option.description|default:"Une option à personnaliser selon votre événement." }}</p>
                     <span class="brochure-option-tag">Sur devis</span>
-                    <a href="https://reservation.myselfiebooth-paris.fr/" class="brochure-button brochure-button-primary">Demander un devis</a>
+                    <a href="{% url 'demande_devis' %}{% if option.kind == 'product' %}?produits={{ option.code|urlencode }}{% endif %}" class="brochure-button brochure-button-primary">Demander un devis</a>
                 </div>
             </article>
             {% empty %}
