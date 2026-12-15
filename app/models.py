@@ -211,32 +211,24 @@ class EventOption(models.Model):
     livraison = models.BooleanField(default=False)
     duree = models.IntegerField(null=True, blank=True)
 
-    def get_selected_options(self):
-        options = []
-
-        if self.MurFloral:
-            options.append("Mur floral")
-        if self.Phonebooth:
-            options.append("Phonebooth")
-        if self.LivreOr:
-            options.append("Livre d'or")
-        if self.Fond360:
-            options.append("Fond 360")
-        if self.PanneauBienvenue:
-            options.append("Panneau de bienvenue")
-        if self.PhotographeVoguebooth:
-            options.append("Photographe Voguebooth")
-        if self.ImpressionVoguebooth:
-            options.append("Impression Voguebooth")
-        if self.DecorVoguebooth:
-            options.append("Décor Voguebooth")
-        if self.Holo3D:
-            options.append("Holo 3D")
-        if self.PanneauFontaine:
-            options.append("Panneau Fontaine")
-        if self.VideoLivreOr:
-            options.append("Vidéo livre d'or")
-        if self.panneaux_xxl:
+    def get_selected_options(self, *, excluded_codes=()):
+        """Afficher les options, en excluant éventuellement les produits autonomes."""
+        options = [
+            label for code, label in (
+                ("MurFloral", "Mur floral"),
+                ("Phonebooth", "Phonebooth"),
+                ("LivreOr", "Livre d'or"),
+                ("Fond360", "Fond 360"),
+                ("PanneauBienvenue", "Panneau de bienvenue"),
+                ("PhotographeVoguebooth", "Photographe Voguebooth"),
+                ("ImpressionVoguebooth", "Impression Voguebooth"),
+                ("DecorVoguebooth", "Décor Voguebooth"),
+                ("Holo3D", "Holo 3D"),
+                ("PanneauFontaine", "Panneau Fontaine"),
+                ("VideoLivreOr", "Vidéo livre d'or"),
+            ) if getattr(self, code) and code not in excluded_codes
+        ]
+        if self.panneaux_xxl and "panneaux_xxl" not in excluded_codes:
             options.append(self.panneaux_libelle)
         if self.magnets:
             options.append(f"{self.magnets} magnets")
@@ -246,7 +238,6 @@ class EventOption(models.Model):
             options.append(f"{self.MagnetsSimple} MagnetsSimple")
 
         return ", ".join(options)
-
 
 class EventPostPrestation(models.Model):
     feedback_message = models.BooleanField(default=False)

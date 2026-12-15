@@ -1,7 +1,7 @@
 """Lancer un parcours commercial dans Chromium avec base et mails de test."""
 import json
 import os
-from datetime import date, timedelta
+from datetime import timedelta
 from concurrent.futures import ThreadPoolExecutor
 from email import policy
 from email.parser import BytesParser
@@ -96,6 +96,7 @@ def check_received_mail(expected_total, expected_deposit, expected_quantity, exp
 
 def run_browser(base_url):
     from django.db import close_old_connections
+    from django.utils import timezone
 
     with sync_playwright() as playwright:
         executable = os.environ.get("CRM_E2E_BROWSER_EXECUTABLE")
@@ -178,7 +179,7 @@ def run_browser(base_url):
             fields = {
                 "nom": "Essai", "prenom": "Camille", "mail": "client@example.invalid",
                 "numero_telephone": "0100000000",
-                "date_evenement": str(date.today() + timedelta(days=60)),
+                "date_evenement": str(timezone.localdate() + timedelta(days=60)),
                 "adresse_evenement": "1 rue du Test", "ville_evenement": "Paris",
                 "code_postal_evenement": "75000",
             }
@@ -214,7 +215,18 @@ def run_browser(base_url):
             assert alert["To"] == "contact@myselfiebooth-paris.fr"
             assert "Nouvelle demande de devis" in alert["Subject"]
             assert str(event.num_devis) in alert["Subject"]
-            assert f"https://reservation.myselfiebooth-paris.fr/backend/info-event/{event.pk}/" in alert.get_content()
+            assert "Particulier" in alert["Subject"]
+            assert "J−60" in alert["Subject"]
+            dossier_url = f"https://reservation.myselfiebooth-paris.fr/backend/info-event/{event.pk}/"
+            alert_text = alert.get_body(preferencelist=("plain",)).get_content()
+            assert dossier_url in alert_text
+            assert "Produits : Photobooth" in alert_text
+            assert "× 4" in alert_text
+            assert "Options : Aucune option sélectionnée" in alert_text
+            alert_html = BeautifulSoup(alert.get_body(preferencelist=("html",)).get_content(), "html.parser")
+            assert "Particulier" in alert_html.get_text()
+            assert "J−60" in alert_html.get_text()
+            assert alert_html.find("a", href=dossier_url).get_text(strip=True) == "Ouvrir le dossier CRM"
 
             detail_url = f"{base_url}/backend/info-event/{event.id}/"
             assert page.goto(detail_url).ok

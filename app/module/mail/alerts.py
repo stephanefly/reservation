@@ -7,11 +7,15 @@ from email.message import EmailMessage
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.template.loader import render_to_string
+from django.utils import timezone
+
+from app.module.data_bdd.catalogue_products import quote_product_lines
 
 logger = logging.getLogger(__name__)
 
 
-def send_admin_alert(subject, body, *, recipient=None):
+def send_admin_alert(subject, body, *, recipient=None, html_body=None):
     """Alerter le responsable sans déclencher le moteur d'envoi client.
 
     La remise finale à la boîte du responsable reste à surveiller : IONOS
@@ -30,6 +34,8 @@ def send_admin_alert(subject, body, *, recipient=None):
         message["To"] = recipient
         message["Subject"] = subject
         message.set_content(body)
+        if html_body is not None:
+            message.add_alternative(html_body, subtype="html")
         with smtplib.SMTP_SSL("smtp.ionos.fr", 465, timeout=20) as server:
             server.login(sender, settings.MP)
             refused = server.sendmail(sender, [recipient], message.as_string())
@@ -45,21 +51,84 @@ def send_admin_alert(subject, body, *, recipient=None):
 
 def notify_confirmed_quote(event):
     """Signaler à l'équipe l'envoi définitif d'une demande web."""
+    client = event.client
     details = event.event_details
     event_date = date.fromisoformat(str(details.date_evenement))
+    days_until_event = (event_date - timezone.localdate()).days
+    if days_until_event > 0:
+        timing = f"J−{days_until_event}"
+    elif days_until_event < 0:
+        timing = f"J+{-days_until_event}"
+    else:
+        timing = "Aujourd’hui"
+
     identifier = event.num_devis or f"#{event.pk}"
+    client_type = "Professionnel" if client.raison_sociale else "Particulier"
     url = f"https://reservation.myselfiebooth-paris.fr/backend/info-event/{event.pk}/"
-    body = (
-        "Une nouvelle demande de devis a été confirmée sur le formulaire MySelfieBooth.\n\n"
-        f"Demande : {identifier}\n"
-        f"Client : {event.client.nom}\n"
-        f"Événement : {event_date:%d/%m/%Y} à {details.ville_evenement}\n\n"
-        f"Ouvrir le dossier : {url}\n"
+    days_label = f"{event_date:%d/%m/%Y} · {timing}"
+    city = " ".join(
+        part for part in (
+            str(details.code_postal_evenement).zfill(5) if details.code_postal_evenement else "",
+            details.ville_evenement,
+        ) if part
     )
+    address = ", ".join(part for part in (details.adresse_evenement, city) if part)
+
+    products = [
+        label for field, label in (
+            ("photobooth", "Photobooth"),
+            ("miroirbooth", "Miroirbooth"),
+            ("videobooth", "360 Booth"),
+            ("voguebooth", "Vogue Booth"),
+            ("ipadbooth", "iPad Booth"),
+            ("airbooth", "AirBooth"),
+        ) if getattr(event.event_product, field, False)
+    ]
+    catalogue_lines = quote_product_lines(event)
+    for line in catalogue_lines.values():
+        products.append(f"{line.label} × {line.quantity}" if line.quantity > 1 else line.label)
+
+    option = event.event_option
+    options = option.get_selected_options(excluded_codes=catalogue_lines) if option else ""
+    client_rows = [
+        ("Client", client.nom),
+        ("E-mail", client.mail),
+        ("Téléphone", client.numero_telephone or "Non renseigné"),
+    ]
+    event_rows = [
+        ("Date", days_label),
+        ("Lieu", address or "Non renseigné"),
+    ]
+    if details.horaire:
+        event_rows.append(("Horaire", details.horaire))
+    if option and option.duree:
+        event_rows.append(("Durée", f"{option.duree} h"))
+
+    sections = [
+        ("Client", client_rows),
+        ("Événement", event_rows),
+        ("Sélection", [
+            ("Produits", ", ".join(products) or "Aucun produit sélectionné"),
+            ("Options", options or "Aucune option sélectionnée"),
+        ]),
+    ]
+    body = [f"Nouvelle demande de devis · {identifier}", f"Type de client : {client_type}"]
+    for title, rows in sections:
+        body.extend(("", title, *(f"{label} : {value}" for label, value in rows)))
+    body.extend(("", f"Ouvrir le dossier : {url}"))
+
+    html_body = render_to_string("app/mail/confirmed_quote_alert.html", {
+        "identifier": identifier,
+        "client_type": client_type,
+        "timing": timing,
+        "sections": sections,
+        "url": url,
+    })
     return send_admin_alert(
-        f"[MySelfieBooth] Nouvelle demande de devis · {identifier}",
-        body,
+        f"[MySelfieBooth] Nouvelle demande de devis · {identifier} · {client_type} · {timing}",
+        "\n".join(body),
         recipient="contact@myselfiebooth-paris.fr",
+        html_body=html_body,
     )
 
 

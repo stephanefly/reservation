@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nouvelle demande de devis</title>
+</head>
+<body style="margin:0;background:#f4f2ee;color:#241e16;font-family:Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f2ee;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e6dfd0;">
+          <tr>
+            <td bgcolor="#211b13" style="padding:24px;color:#ffffff;border-top:4px solid #c9a34e;">
+              <p style="margin:0 0 8px;color:#f0d484;font-size:13px;font-weight:bold;">MySelfieBooth</p>
+              <h1 style="margin:0 0 10px;font-size:24px;line-height:1.2;">Nouvelle demande de devis</h1>
+              <p style="margin:0;color:#f4ebdb;font-size:14px;">N° {{ identifier }} · {{ client_type }} · {{ timing }}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 24px 0;">
+              {% for title, rows in sections %}
+                <h2 style="margin:0;padding:10px 0 6px;border-bottom:1px solid #e6dfd0;font-size:16px;">{{ title }}</h2>
+                <table width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:12px;font-size:14px;line-height:1.45;">
+                  {% for label, value in rows %}
+                    <tr>
+                      <th scope="row" width="30%" style="padding:6px 12px 6px 0;text-align:left;vertical-align:top;color:#5a5043;font-weight:normal;">{{ label }}</th>
+                      <td style="padding:6px 0;vertical-align:top;overflow-wrap:anywhere;">{{ value }}</td>
+                    </tr>
+                  {% endfor %}
+                </table>
+              {% endfor %}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 24px 24px;">
+              <table role="presentation" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td bgcolor="#211b13" style="border-radius:8px;">
+                    <a href="{{ url }}" style="display:inline-block;padding:13px 20px;color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;">Ouvrir le dossier CRM</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
