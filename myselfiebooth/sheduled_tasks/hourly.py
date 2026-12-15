@@ -29,6 +29,13 @@ try:
 except Exception:
     logging.getLogger(__name__).exception('Contrôle des formulaires abandonnés indisponible.')
 
+from app.module.cloud.media_collection import sync_media_collection
+
+try:
+    sync_media_collection()
+except Exception:
+    logging.getLogger(__name__).exception("Vérification pCloud des médias indisponible.")
+
 from app.models import Event
 from app.module.cloud.send_media import send_media_logic
 

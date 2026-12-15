@@ -1,4 +1,3 @@
-from django.views.decorators.http import require_http_methods
 from ..models import EventTemplate, Event, EventRelance, TeamMember
 from datetime import timedelta
 from django.shortcuts import redirect, get_object_or_404, render
@@ -110,14 +109,6 @@ def team_planning(request):
                       'lst_event_prio': lst_event_prio,
                       'team_members': team_members,
                   })
-
-
-@require_http_methods(["POST"])
-def media_collected(request, event_id):
-    event = get_object_or_404(Event, pk=event_id)
-    event.event_post_presta.collected = True
-    event.event_post_presta.save()
-    return redirect('team_post_presta')
 
 
 def calendar(request):

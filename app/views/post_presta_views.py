@@ -38,7 +38,6 @@ ALLOWED_FLAGS_UPDATE = {
     'feedback_posted': 'feedback_posted',
     'go_post_photo': 'go_post_photo',  # tri-état
     'post_photo': 'post_photo',
-    'rush_collected': 'rush_collected',
     'go_montage': 'go_montage',
     'post_montage': 'post_montage',
     'sent': 'sent',
@@ -182,7 +181,7 @@ def post_presta_bulk_action(request, event_id):
             if event.status == 'Pending' or event.status == 'Sent Media' or post.sent:
                 return JsonResponse({'ok': True, 'skipped': True, 'message': 'Médias déjà envoyés ou en attente d’envoi.'})
             if not post.collected or not event.event_template or not event.event_template.directory_name:
-                return JsonResponse({'ok': False, 'message': 'Collecte ou dossier média manquant.'}, status=409)
+                return JsonResponse({'ok': False, 'message': 'Médias attendus non détectés dans pCloud.'}, status=409)
             event.status = 'Pending'
             event.save(update_fields=['status', 'history_status'])
 
@@ -236,7 +235,7 @@ def post_presta(request):
     post_stats = {
         'total': len(events),
         'media_pending': sum(
-            not (event.event_post_presta and event.event_post_presta.collected and event.event_post_presta.sent)
+            not (event.event_post_presta and event.event_post_presta.sent)
             for event in events
         ),
         'payment_pending': sum(
@@ -301,7 +300,7 @@ def send_media(request, event_id):
 ALLOWED_FLAGS_SET = {
     "client_paid", "members_paid", "sold_ok",
     "feedback_message", "feedback_google", "feedback_posted",
-    "collected", "sent"
+    "sent"
 }
 
 def _set_flag(
