@@ -16,7 +16,9 @@ from django.shortcuts import render, redirect, get_object_or_404
 from datetime import timedelta, datetime
 
 from ..models import Event
-from ..module.data_bdd.post_form import initialize_event, get_confirmation_data
+from ..module.data_bdd.post_form import initialize_event, get_confirmation_data, selection_codes
+from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES, PROMOTED_PRODUCT_CODES, XXL_CODE, quote_product_lines
+from quote_control.models import CatalogEntry
 from app.module.data_bdd.event_pricing import OPTION_NAMES
 from quote_control.service import process_instant_quote
 from quote_control.public_pricing import get_public_catalogue
@@ -27,17 +29,6 @@ from ..module.google.contact import create_google_contact
 logger = logging.getLogger(__name__)
 
 FORM_PENDING = 'Formulaire : confirmation non terminée'
-
-AUTONOMOUS_OPTIONS = (
-    ('PanneauFontaine', 'Panneau fontaine', 'Panneau-fontaine.jpg', 'Entrée premium'),
-    ('Phonebooth', 'Livre d’or audio', 'phonebooth.jpg', 'Messages vocaux'),
-    ('VideoLivreOr', 'Livre d’or vidéo', 'Livre-dor-video.jpg', 'Messages vidéo'),
-    ('LivreOr', 'Livre d’or papier', 'Livre-dor.jpg', 'Souvenir écrit'),
-    ('PanneauBienvenue', 'Panneau de bienvenue', 'Welcomeboard.jpg', 'Accueil personnalisé'),
-    ('Holo3D', 'Hologramme 3D', '3dHolo.jpg', 'Effet visuel'),
-)
-AUTONOMOUS_OPTION_LABELS = {code: label for code, label, _, _ in AUTONOMOUS_OPTIONS}
-
 
 def _validate_quote_fields(post):
     """Contrôle serveur : la première étape est désormais enregistrée en base."""
@@ -65,18 +56,21 @@ def _validate_quote_fields(post):
     if not (str(post.get('code_postal_evenement') or '').isdigit() and len(post['code_postal_evenement']) == 5):
         raise ValueError('Code postal invalide.')
     allowed = {'Photobooth', 'Miroirbooth', '360Booth', 'Voguebooth', 'Ipadbooth', '360Airbooth'}
-    products = set(filter(None, (post.get('selectedImages') or '').split(',')))
+    products = selection_codes(post.get('selectedImages'))
     if not products <= allowed:
         raise ValueError('Sélectionnez une prestation valide.')
     if 'selectedOption' not in post:
         raise ValueError('Sélection des options manquante : veuillez reprendre le formulaire.')
-    options = {code.strip() for code in (post.get('selectedOption') or '').split(',') if code.strip()}
+    options = selection_codes(post.get('selectedOption'))
+    catalogue_products = selection_codes(post.get('selectedProducts'))
+    if catalogue_products.difference(GENERAL_PRODUCT_CODES):
+        raise ValueError('Sélection de produits invalide.')
     if not options <= set(OPTION_NAMES):
         raise ValueError('Sélection des options invalide : veuillez reprendre le formulaire.')
     if not products:
-        if options.difference(AUTONOMOUS_OPTION_LABELS) or any(quantities):
+        if options.difference(GENERAL_PRODUCT_CODES) or any(quantities):
             raise ValueError('Les options liées nécessitent une animation compatible.')
-        if not options and post.get('avec_panneaux') != 'on':
+        if not options and not catalogue_products and post.get('avec_panneaux') != 'on':
             raise ValueError('Sélectionnez au moins une prestation.')
     if post.get('type') == 'entreprise' and not str(post.get('raison_sociale') or '').strip():
         raise ValueError('Veuillez renseigner votre société.')
@@ -111,14 +105,14 @@ def demande_devis(request):
         except (ValueError, TypeError, KeyError, ValidationError) as error:
             logger.warning('Première étape devis refusée : données invalides.')
             return HttpResponseBadRequest(str(error))
+        lines = quote_product_lines(event)
+        if quantite:
+            form_data["panneaux_forfait"] = lines[XXL_CODE].amount
         request.session['demande_devis_data'] = form_data
-        option_labels = [
-            AUTONOMOUS_OPTION_LABELS.get(code, code)
-            for code in data['options'].split(',') if code
-        ]
         return render(request, 'app/frontend/confirmation.html', {
             'form_data': form_data,
-            'option_labels': ', '.join(option_labels),
+            'product_lines': [line for code, line in lines.items() if code != XXL_CODE],
+            'option_labels': data['options'],
         })
 
     form_data = request.session.get('demande_devis_data', {})
@@ -127,12 +121,23 @@ def demande_devis(request):
     initial_data['today_date'] = today_date_str
     initial_data['date_dans_deux_ans'] = date_dans_deux_ans_str
 
+    products = {
+        product.code: product
+        for product in CatalogEntry.objects.filter(
+            code__in=PROMOTED_PRODUCT_CODES, kind="product", active=True, public_enabled=True,
+        )
+    }
+    panel_prices = dict(TARIFS_PANNEAUX)
+    panel_quantity = int(form_data.get('panneaux_xxl') or 0)
+    if panel_quantity and form_data.get("panneaux_forfait") is not None:
+        panel_prices[panel_quantity] = form_data["panneaux_forfait"]
     return render(request, 'app/frontend/demande_devis.html', {
         'today_date': today_date_str,
         'date_dans_deux_ans': date_dans_deux_ans_str,
-        'autonomous_options': AUTONOMOUS_OPTIONS,
-        'quantites_panneaux': TARIFS_PANNEAUX.items(),
-        'panneaux_choisis': int(form_data.get('panneaux_xxl') or 0) or QUANTITE_PAR_DEFAUT,
+        'autonomous_products': [products[code] for code in GENERAL_PRODUCT_CODES if code in products],
+        'xxl_product': products.get(XXL_CODE),
+        'quantites_panneaux': panel_prices.items(),
+        'panneaux_choisis': panel_quantity or QUANTITE_PAR_DEFAUT,
         'form': initial_data
     })
 
@@ -152,22 +157,25 @@ def confirmation(request):
         except (ValueError, TypeError, KeyError, ValidationError):
             return HttpResponseBadRequest('Demande invalide : veuillez reprendre le formulaire.')
 
-        with transaction.atomic():
-            draft_id = request.session.get('draft_event_id')
-            if draft_id:
-                draft = Event.objects.select_for_update().filter(pk=draft_id, status='Initied',
-                                             history_status__startswith=FORM_PENDING,
-                                             event_token__isnull=True).first()
-                if draft is None:
-                    return HttpResponseBadRequest('Cette demande a déjà été traitée ou a expiré.')
-                # La sélection confirmée en session est sauvegardée avant toute décision.
-                event = initialize_event(post_data, existing=draft)
-            else:
-                # Compatibilité avec les sessions créées avant la mise à jour du site.
-                event = initialize_event(post_data)
-            event.event_token = secrets.token_hex(32)
-            event.history_status = 'Formulaire : demande confirmée'
-            event.save(update_fields=['event_token', 'history_status'])
+        try:
+            with transaction.atomic():
+                draft_id = request.session.get('draft_event_id')
+                if draft_id:
+                    draft = Event.objects.select_for_update().filter(pk=draft_id, status='Initied',
+                                                 history_status__startswith=FORM_PENDING,
+                                                 event_token__isnull=True).first()
+                    if draft is None:
+                        return HttpResponseBadRequest('Cette demande a déjà été traitée ou a expiré.')
+                    # La sélection confirmée en session est sauvegardée avant toute décision.
+                    event = initialize_event(post_data, existing=draft)
+                else:
+                    # Compatibilité avec les sessions créées avant la mise à jour du site.
+                    event = initialize_event(post_data)
+                event.event_token = secrets.token_hex(32)
+                event.history_status = 'Formulaire : demande confirmée'
+                event.save(update_fields=['event_token', 'history_status'])
+        except ValueError as error:
+            return HttpResponseBadRequest(str(error))
 
         if getattr(settings, "NEWSLETTER_AVAILABLE", False):
             from newsletter.services import record_quote

@@ -8,6 +8,7 @@ import logging
 
 from django.db import DatabaseError
 
+from app.module.data_bdd.catalogue_products import PROMOTED_PRODUCT_CODES, XXL_CODE
 from app.module.data_bdd.price import PRIX_PRODUITS
 from .catalog import PACKS, PRIX_VENTE_PAR_DEFAUT, PRODUCT_KEYS
 from .models import CatalogEntry
@@ -58,7 +59,7 @@ _OPTION_DEFAULTS = {
     "VideoLivreOr": (
         "Livre d’or vidéo",
         "Capture de messages vidéo pour garder des souvenirs plus vivants et émotionnels.",
-        "/static/img/livre-dor-video.jpg",
+        "/static/img/Livre-dor-video.jpg",
     ),
     "PhotographeVoguebooth": (
         "Photographe Vogue",
@@ -93,6 +94,8 @@ _OPTION_DEFAULTS = {
 }
 
 _XXL_OPTION = {
+    "code": XXL_CODE,
+    "kind": "product",
     "name": "Panneaux XXL",
     "description": "Panneaux photo personnalisés de 2 × 1 m, disponibles de 1 à 6.",
     "image_url": "/static/img/panneaux-xxl-cinema-duo.webp",
@@ -102,31 +105,33 @@ _XXL_OPTION = {
 def _get_public_options():
     try:
         options = list(
-            CatalogEntry.objects.filter(kind="option", active=True, public_enabled=True)
-            .values("code", "name", "description", "image_url")
+            CatalogEntry.objects.filter(kind__in=("option", "product"), active=True, public_enabled=True)
+            .values("code", "name", "description", "image_url", "kind")
         )
+        options = [item for item in options if item["kind"] == "option" or item["code"] in PROMOTED_PRODUCT_CODES]
     except DatabaseError:
         logger.warning("Publication des options indisponible : affichage du catalogue de repli")
         try:
             inactive_codes = set(
-                CatalogEntry.objects.filter(kind="option", active=False)
+                CatalogEntry.objects.filter(kind__in=("option", "product"), active=False)
                 .values_list("code", flat=True)
             )
         except DatabaseError:
             inactive_codes = set()
         options = [
-            {"code": code, "name": name, "description": description, "image_url": image}
+            {"code": code, "name": name, "description": description, "image_url": image,
+             "kind": "product" if code in PROMOTED_PRODUCT_CODES else "option"}
             for code, (name, description, image) in _OPTION_DEFAULTS.items()
             if code not in inactive_codes
         ]
+        if XXL_CODE not in inactive_codes:
+            options.append(_XXL_OPTION.copy())
 
     for option in options:
         default = _OPTION_DEFAULTS.get(option["code"])
         if not option["image_url"] and default:
             option["image_url"] = default[2]
 
-    # Les panneaux sont proposés par le formulaire, hors catalogue administrable.
-    options.append(_XXL_OPTION.copy())
     return sorted(options, key=lambda option: option["name"].casefold())
 
 

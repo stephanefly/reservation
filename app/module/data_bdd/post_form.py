@@ -1,10 +1,24 @@
+from app.module.data_bdd.catalogue_products import (
+    GENERAL_PRODUCT_CODES, selected_catalogue_products, sync_quote_product_lines,
+)
+from app.module.data_bdd.event_pricing import OPTION_NAMES
 from app.module.data_bdd.panneau_xxl import appliquer_panneaux
 from django.apps import apps
 from django.db import transaction
 from datetime import datetime
 from app.module.data_bdd.price import PRIX_PRODUITS
 
+def selection_codes(raw_value):
+    return {code.strip() for code in (raw_value or "").split(",") if code.strip()}
+
+
 def get_confirmation_data(request):
+    options = selection_codes(request.POST.get('selectedOption'))
+    products = selection_codes(request.POST.get('selectedProducts'))
+    # Les liens et sessions antérieurs transmettaient ces articles dans selectedOption.
+    products.update(options.intersection(GENERAL_PRODUCT_CODES))
+    options.difference_update(GENERAL_PRODUCT_CODES)
+
     if request.POST.get('raison_sociale'):
         nom = request.POST.get('raison_sociale').strip()
         raison_sociale = True
@@ -27,7 +41,8 @@ def get_confirmation_data(request):
             "code_postal": request.POST.get('code_postal_evenement').strip(),
         },
         "product": request.POST.get('selectedImages') or '',
-        "options": ','.join(code.strip() for code in (request.POST.get('selectedOption') or '').split(',') if code.strip()),
+        "options": ','.join(sorted(options)),
+        "catalogue_products": products,
         "magnets_range": int(request.POST.get('magnets_range') or 0),
         "PorteCles_range": int(request.POST.get('PorteCles_range') or 0),
         "MagnetsSimple_range": int(request.POST.get('MagnetsSimple_range') or 0),
@@ -53,8 +68,9 @@ def initialize_event(post_data, existing=None):
         # -------------------------------------------------------------
         client_data = post_data['page_client']
         event_data = post_data['event']
-        product_data = post_data['product']
+        product_data = selection_codes(post_data['product'])
         options_data = post_data['options']
+        catalogue_products = post_data.get('catalogue_products', set())
         # -------------------------------------------------------------
         # Création et sauvegarde de l'objet Client
         client = existing.client if existing else Client()
@@ -104,33 +120,11 @@ def initialize_event(post_data, existing=None):
         event_product.save()
         # -------------------------------------------------------------
         # Création et sauvegarde de l'objet EventOption
-        # Initialisation des attributs d'options avec les valeurs par défaut à False
-        options_attrs = {
-            'MurFloral': False,
-            'Phonebooth': False,
-            'LivreOr': False,
-            'Fond360': False,
-            'PanneauBienvenue': False,
-            'Holo3D': False,
-            'PanneauFontaine': False,
-            'VideoLivreOr': False,
-            'PhotographeVoguebooth': False,
-            'ImpressionVoguebooth': False,
-            'DecorVoguebooth': False,
-        }
-
-        # Convertissez options_data en une liste si ce n'est pas déjà le cas
-        # Assumons que options_data peut être une chaîne avec des options séparées par des virgules
-        options_list = options_data.split(',') if isinstance(options_data, str) else options_data
-        # Mise à jour des attributs en fonction de la présence des options dans options_data
-        for option in options_attrs.keys():
-            if option in options_list:
-                options_attrs[option] = True
-
-        # Création et sauvegarde de l'objet EventProduct avec les attributs mis à jour
+        options = selection_codes(options_data) if isinstance(options_data, str) else set(options_data)
         event_option = existing.event_option if existing else EventOption()
-        for field, value in options_attrs.items():
-            setattr(event_option, field, value)
+        # Projection utilisée par le planning, les packs et les intégrations historiques.
+        for code in OPTION_NAMES:
+            setattr(event_option, code, code in options or code in catalogue_products)
         appliquer_panneaux(event_option, post_data.get("panneaux_xxl", 0))
         event_option.magnets = post_data['magnets_range']
         event_option.PorteCles = post_data['PorteCles_range']
@@ -151,6 +145,9 @@ def initialize_event(post_data, existing=None):
         event.reduc_product = 0
         event.prix_brut = prix_brut_calculs(event)
         event.save()
+        codes = selected_catalogue_products(event_option)
+        if codes or existing is not None:
+            sync_quote_product_lines(event, codes, public=True)
 
         return event
 

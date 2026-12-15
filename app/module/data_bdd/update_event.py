@@ -3,14 +3,15 @@ from app.module.devis_pdf.make_table import calcul_prix_distance
 from app.module.espace_client.data_client import generate_code_espace_client
 from app.module.cloud.rennaming import normalize_name
 from app.module.external_sync import queue_pcloud_rename
-from app.module.data_bdd.event_pricing import parse_int, update_event_option
+from app.module.data_bdd.catalogue_products import selected_catalogue_products, sync_quote_product_lines
+from app.module.data_bdd.event_pricing import calculate_event_options_and_products, parse_int, update_event_option
 from app.models import EventTemplate, EventAcompte
 from app.module.mail.send_mail_event import send_mail_event
 from django.db import transaction
 from django.utils.timezone import now
 from app.module.notion.notion_service import create_notion_card
 
-def update_data(event, request):
+def update_data(event, request, previous_products):
 
     client = event.client
     event_details = event.event_details
@@ -72,7 +73,11 @@ def update_data(event, request):
 
 
     # Mise à jour des options de l'événement et calcul du total
-    total_option = update_event_option(request, event_option)
+    update_event_option(request, event_option, calculate_total=False)
+    new_products = selected_catalogue_products(event_option) - previous_products
+    if previous_products or new_products:
+        sync_quote_product_lines(event, new_products)
+    total_option = calculate_event_options_and_products(event)
 
     # Mise à jour de la tarification
     event.prix_brut = parse_int(request.POST.get('prix_brut'))

@@ -472,9 +472,12 @@
                                 {% if event.event_product.voguebooth %}<span class="quote-row-summary__product-tag">VogueBooth</span>{% endif %}
                                 {% if event.event_product.ipadbooth %}<span class="quote-row-summary__product-tag">iPadBooth</span>{% endif %}
                                 {% if event.event_product.airbooth %}<span class="quote-row-summary__product-tag">AirBooth</span>{% endif %}
-                            {% elif event.event_option.get_selected_options %}
+                            {% elif not event.quote_product_lines.all and event.event_option.get_selected_options %}
                                 <span class="quote-row-summary__product-tag">{{ event.event_option.get_selected_options }}</span>
-                            {% else %}<span class="quote-row-summary__missing">—</span>{% endif %}
+                            {% elif not event.quote_product_lines.all %}<span class="quote-row-summary__missing">—</span>{% endif %}
+                            {% for line in event.quote_product_lines.all %}
+                                <span class="quote-row-summary__product-tag">{{ line.label }}{% if line.quantity > 1 %} × {{ line.quantity }}{% endif %}</span>
+                            {% endfor %}
                         </span>
                     </span>
                     <span class="quote-row-summary__item quote-row-summary__price">

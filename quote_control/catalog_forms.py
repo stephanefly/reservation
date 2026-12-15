@@ -1,5 +1,8 @@
 """Saisie du catalogue. Les codes existants ne sont jamais renommes."""
 from django import forms
+from django.db.models import Q
+
+from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES, PROMOTED_PRODUCT_CODES, XXL_CODE
 
 from app.module.data_bdd.price import PRIX_PRODUITS
 from .catalog import PRODUCT_KEYS
@@ -18,7 +21,7 @@ class CatalogEntryForm(forms.ModelForm):
     product_codes = forms.MultipleChoiceField(required=False, label="Machines incluses",
                                                help_text="Cochez les machines de ce pack.",
                                                widget=forms.CheckboxSelectMultiple)
-    option_codes = forms.MultipleChoiceField(required=False, label="Options incluses",
+    option_codes = forms.MultipleChoiceField(required=False, label="Options et produits complémentaires inclus",
                                               help_text="Cochez les options comprises dans le tarif.",
                                               widget=forms.CheckboxSelectMultiple)
     quantity_PorteCles = forms.IntegerField(min_value=0, max_value=10000, required=False, initial=0,
@@ -35,7 +38,7 @@ class CatalogEntryForm(forms.ModelForm):
         labels = {
             "kind": "Type d'offre", "code": "Code unique", "name": "Nom commercial",
             "description": "Description", "price": "Prix TTC (€)",
-            "public_enabled": "Publier sur le site et la brochure", "image_url": "Image de l’option",
+            "public_enabled": "Publier sur le site et la brochure", "image_url": "Image de l’article",
             "active": "Visible et disponible", "auto_enabled": "Activer les devis automatiques pour cette offre",
         }
         help_texts = {
@@ -43,9 +46,9 @@ class CatalogEntryForm(forms.ModelForm):
             "code": "Identifiant sans espace, par exemple ipadbooth. Non modifiable ensuite.",
             "name": "Nom utilisé dans le catalogue CRM.",
             "description": "Facultative. Décrivez l'offre en une phrase.",
-            "price": "Machines et packs déjà présents : affiché sur Tarifs et Brochure. Le prix des options reste indicatif.",
-            "public_enabled": "Options uniquement : publie cette carte dans les pages Tarifs et Brochure.",
-            "image_url": "Options uniquement : chemin /static/... ou URL HTTPS de la photo affichée sur les deux pages.",
+            "price": "Pour les produits réservables seuls, ce prix s’applique aux nouvelles demandes. Le prix des options liées reste indicatif.",
+            "public_enabled": "Publie la carte dans Tarifs et Brochure, et dans le formulaire pour les produits réservables seuls.",
+            "image_url": "Chemin /static/... ou URL HTTPS de la photo.",
             "active": "Décochez pour retirer l'offre de la vente. Les anciens devis restent intacts.",
             "auto_enabled": "Une fois l'offre enregistrée, les nouvelles demandes compatibles peuvent être traitées automatiquement. Entreprises et recommandations restent manuelles.",
         }
@@ -59,13 +62,16 @@ class CatalogEntryForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        products = CatalogEntry.objects.filter(kind="product").order_by("name")
-        options = CatalogEntry.objects.filter(kind="option").order_by("name")
+        products = CatalogEntry.objects.filter(kind="product").exclude(code__in=PROMOTED_PRODUCT_CODES).order_by("name")
+        options = CatalogEntry.objects.filter(Q(kind="option") | Q(kind="product", code__in=GENERAL_PRODUCT_CODES)).order_by("name")
         self.fields["product_codes"].choices = [(x.code, x.name) for x in products]
         self.fields["option_codes"].choices = [(x.code, x.name) for x in options]
         if self.instance and self.instance.pk:
             self.fields["kind"].disabled = True
             self.fields["code"].disabled = True
+            if self.instance.code == XXL_CODE:
+                self.fields["price"].disabled = True
+                self.fields["price"].help_text = "Prix de départ. Le montant du devis dépend du lot de 1 à 6 panneaux."
             if not self.is_bound:
                 self.initial["product_codes"] = self.instance.product_codes
                 self.initial["option_codes"] = self.instance.option_codes
@@ -99,7 +105,9 @@ class CatalogEntryForm(forms.ModelForm):
             if kind == "option":
                 self.add_error("auto_enabled", "Prix d'option : calcul historique du PDF conserve. Automatisation impossible ici.")
             elif kind == "product":
-                if code not in PRODUCT_KEYS:
+                if code in PROMOTED_PRODUCT_CODES:
+                    self.add_error("auto_enabled", "Produit réservable seul : devis manuel.")
+                elif code not in PRODUCT_KEYS:
                     self.add_error("auto_enabled", "Nouvelle machine sans champ EventProduct : devis manuel uniquement.")
                 elif price is not None and price > PRIX_PRODUITS[code]:
                     self.add_error("price", "Le tarif automatique depasse le prix brut du PDF existant.")

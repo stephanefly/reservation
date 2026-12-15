@@ -138,6 +138,8 @@ def run_browser(base_url):
             assert "au moins une prestation" in page.locator("#formMessage").inner_text()
             audio.press("Space")
             assert audio.get_attribute("aria-pressed") == "true"
+            assert page.locator("#selectedProducts").input_value() == "Phonebooth"
+            assert page.locator("#selectedOption").input_value() == ""
             assert "Livre d’or audio" in page.locator("#summaryProducts").inner_text()
             page.locator("#nextStep").click()
             assert page.locator(".wizard-step.active").get_attribute("data-title") == "Durée"

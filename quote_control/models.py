@@ -70,3 +70,26 @@ class CatalogEntry(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.code})"
+
+
+class QuoteProductLine(models.Model):
+    """Prix enregistré pour un produit autonome, lot compris."""
+
+    event = models.ForeignKey("app.Event", related_name="quote_product_lines", on_delete=models.CASCADE)
+    product = models.ForeignKey(CatalogEntry, on_delete=models.PROTECT)
+    label = models.CharField(max_length=120)
+    quantity = models.PositiveSmallIntegerField(default=1)
+    amount = models.PositiveIntegerField()
+    discount = models.PositiveIntegerField(default=0)
+
+    @property
+    def total(self):
+        return self.amount - self.discount
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["event", "product"], name="quote_product_per_event"),
+            models.CheckConstraint(check=models.Q(quantity__gte=1), name="quote_product_quantity_positive"),
+            models.CheckConstraint(check=models.Q(discount__lte=models.F("amount")), name="quote_product_discount_limit"),
+        ]

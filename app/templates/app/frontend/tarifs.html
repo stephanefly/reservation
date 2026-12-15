@@ -1140,9 +1140,9 @@
 
     <section class="tarifs-container" id="options">
         <div class="tarifs-section-head">
-            <h2>Les options qui font la différence</h2>
+            <h2>Décors, livres d’or et options</h2>
             <p>
-                Décors, animations et souvenirs : découvrez toutes les options disponibles et composez une expérience à votre image.
+                Réservez un décor ou un livre d’or seul ou avec une animation.
             </p>
         </div>
 
@@ -1157,7 +1157,7 @@
                 <div class="option-card-body">
                     <h3>{{ option.name }}</h3>
                     <p>{{ option.description|default:"Une option à personnaliser selon votre événement." }}</p>
-                    <a href="https://reservation.myselfiebooth-paris.fr/" class="tarifs-button tarifs-button-primary">Demander un devis</a>
+                    <a href="{% url 'demande_devis' %}{% if option.kind == 'product' %}?produits={{ option.code|urlencode }}{% endif %}" class="tarifs-button tarifs-button-primary">Demander un devis</a>
                 </div>
             </article>
             {% empty %}

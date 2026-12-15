@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone as datetime_timezone
 from unittest.mock import patch
 
 from django.core.management import call_command
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, TestCase
 from django.utils import timezone
 
 from app.models import Event
@@ -16,7 +16,7 @@ from app.views.frontend_views import FORM_PENDING, confirmation, demande_devis
 frontend_module = importlib.import_module('app.views.frontend_views')
 
 
-class BlackFridayBannerTests(SimpleTestCase):
+class BlackFridayBannerTests(TestCase):
     def test_black_friday_banner_is_never_displayed(self):
         for instant in [
             datetime(2026, 11, 25, 12, 0),
@@ -154,7 +154,7 @@ class QuoteCaptureTests(TestCase):
 
     def test_general_options_can_be_confirmed_without_a_booth(self):
         CatalogEntry.objects.filter(kind="product", code="photobooth").update(auto_enabled=True)
-        data = dict(payload(), selectedImages="", selectedOption="Phonebooth",
+        data = dict(payload(), selectedImages="", selectedProducts="Phonebooth",
                     avec_panneaux="on", panneaux_xxl="3")
         response = self.first_step(data)
         self.assertContains(response, "Livre d’or audio")
@@ -180,14 +180,73 @@ class QuoteCaptureTests(TestCase):
         event.refresh_from_db()
         pdf = generate_pdf_devis(event)
         pdf_text = PdfReader(pdf).pages[0].extract_text()
-        self.assertIn("PhoneBooth", pdf_text)
+        self.assertIn("audio", pdf_text)
         self.assertIn("Panneau XXL", pdf_text)
         self.assertNotIn("Galerie Web", pdf_text)
+
+    def test_catalogue_prices_are_saved_and_used_once_through_crm_edits(self):
+        from app.module.devis_pdf.make_table import make_tableau
+        from app.views.backend_views import update_event
+
+        catalogue = CatalogEntry.objects.filter(code="Phonebooth", kind="product")
+        catalogue.update(price=125)
+        data = dict(payload(), selectedImages="", selectedProducts="Phonebooth")
+        self.assertEqual(self.first_step(data).status_code, 200)
+        event = Event.objects.get()
+        line = event.quote_product_lines.get()
+        self.assertEqual((line.product.code, line.amount, line.quantity), ("Phonebooth", 125, 1))
+
+        catalogue.update(price=195)
+        self.assertEqual(self.first_step(data).status_code, 200)
+        self.assertEqual(self.final_step().status_code, 302)
+        event.refresh_from_db()
+        line.refresh_from_db()
+        self.assertEqual(line.amount, 125)
+        self.assertEqual(Event.objects.count(), 1)
+        self.assertEqual(event.quote_product_lines.count(), 1)
+
+        edit = {
+            "client_nom": event.client.nom, "client_mail": event.client.mail,
+            "client_numero_telephone": event.client.numero_telephone,
+            "date_evenement": data["date_evenement"], "adresse_evenement": data["adresse_evenement"],
+            "ville_evenement": data["ville_evenement"], "code_postal_evenement": data["code_postal_evenement"],
+            "Phonebooth": "on", "Phonebooth_reduc_prix": "25", "duree": "5", "livraison": "on",
+        }
+        request = self.factory.post("/", edit)
+        self.assertEqual(update_event(request, event.pk).status_code, 302)
+        event.refresh_from_db()
+        line.refresh_from_db()
+        self.assertEqual((line.amount, line.discount, line.total), (125, 25, 100))
+        rows, total, _ = make_tableau(event)
+        self.assertEqual(sum(row[0] == line.label for row in rows), 1)
+        self.assertEqual(event.prix_proposed, total)
+        self.assertIn([line.label, "125 €", "1", "25 €", "100 €"], rows)
+
+        edit.update(Phonebooth_reduc_prix="126", ville_evenement="Lyon")
+        self.assertEqual(update_event(self.factory.post("/", edit), event.pk).status_code, 400)
+        event.refresh_from_db()
+        line.refresh_from_db()
+        self.assertEqual(event.event_details.ville_evenement, data["ville_evenement"])
+        self.assertEqual(line.discount, 25)
+
+        # Un devis historique garde la grille historique même après une modification du catalogue.
+        line.delete()
+        old_rows, _, _ = make_tableau(event)
+        self.assertIn(["PhoneBooth", "50 €", "1", "25 €", "25 €"], old_rows)
+
+    def test_inactive_catalogue_product_cannot_be_requested(self):
+        CatalogEntry.objects.filter(code="Phonebooth").update(active=False)
+        response = self.first_step(dict(payload(), selectedImages="", selectedProducts="Phonebooth"))
+        self.assertContains(response, "plus disponible", status_code=400)
+        self.assertFalse(Event.objects.exists())
 
     def test_panneaux_can_be_requested_alone(self):
         data = dict(payload(), selectedImages="", avec_panneaux="on", panneaux_xxl="1")
         self.assertContains(self.first_step(data), "Panneau XXL × 1")
-        self.assertEqual(Event.objects.get().event_option.panneaux_xxl, 1)
+        event = Event.objects.get()
+        self.assertEqual(event.event_option.panneaux_xxl, 1)
+        line = event.quote_product_lines.get()
+        self.assertEqual((line.product.code, line.amount, line.quantity), ("panneaux_xxl", 150, 1))
         self.assertEqual(self.final_step().status_code, 302)
 
     def test_empty_selection_and_linked_options_alone_are_rejected(self):

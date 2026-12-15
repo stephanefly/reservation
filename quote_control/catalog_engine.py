@@ -3,12 +3,13 @@
 Ne touche ni aux champs event, ni au PDF, ni aux tarifs historiques des options.
 Les conflits ou prix non representables par le PDF repassent en manuel.
 """
+from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES
 from app.module.data_bdd.event_pricing import OPTION_NAMES
 from app.module.data_bdd.price import PRIX_PRODUITS
 
 from .catalog_forms import QUANTITY_OPTIONS
 from .models import CatalogEntry
-from .engine import has_extra_options, OPTIONS_MANUAL_REASON
+from .engine import has_extra_options, included_items_price, OPTIONS_MANUAL_REASON
 
 
 def manual(reason):
@@ -20,19 +21,13 @@ def matched_pack(event, selection, pack):
             and not has_extra_options(event, pack.option_codes, pack.quantities))
 
 
-def sum_included_options(event, pack):
-    total = 0
-    for code in pack.option_codes:
-        total += getattr(event.event_option, "prix_base_" + code)()
-    for code, count in pack.quantities.items():
-        total += getattr(event.event_option, "prix_base_" + code)(count)
-    return total
-
-
-def analyse_catalog_quote(event, selection, duration, product_list, total_options, delivery):
+def analyse_catalog_quote(event, selection, duration, product_list, total_options, delivery, product_lines=None):
+    product_lines = product_lines or {}
     entries = list(CatalogEntry.objects.all())
     products = {x.code: x for x in entries if x.kind == "product"}
-    options = {x.code: x for x in entries if x.kind == "option"}
+    options = {
+        x.code: x for x in entries if x.kind == "option" or x.code in GENERAL_PRODUCT_CODES
+    }
 
     for code in selection:
         item = products.get(code)
@@ -45,7 +40,9 @@ def analyse_catalog_quote(event, selection, duration, product_list, total_option
         if not getattr(event.event_option, code, False):
             continue
         item = options.get(code)
-        if item and (not item.active or item.price != getattr(event.event_option, "prix_base_" + code)()):
+        if item and (not item.active or (
+            code not in product_lines and item.price != getattr(event.event_option, "prix_base_" + code)()
+        )):
             return manual("Prix ou statut d'option non synchronise avec le PDF : devis manuel")
     for code in QUANTITY_OPTIONS:
         quantity = getattr(event.event_option, code, 0) or 0
@@ -74,7 +71,7 @@ def analyse_catalog_quote(event, selection, duration, product_list, total_option
         if not all(products[code].active for code in pack.product_codes):
             return manual("Machine du pack inactive")
         try:
-            discount = product_list + sum_included_options(event, pack) - pack.price
+            discount = product_list + included_items_price(event, pack.option_codes, pack.quantities.items(), product_lines) - pack.price
         except (AttributeError, ValueError, TypeError):
             return manual("Composition du pack invalide")
         if discount < 0:
