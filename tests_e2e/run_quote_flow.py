@@ -18,6 +18,7 @@ from pypdf import PdfReader
 
 RESULTS = Path("test-results/quote-flow")
 MESSAGES = []
+ADMIN_MESSAGES = []
 
 
 def load_event():
@@ -44,9 +45,18 @@ class CapturedSMTP:
 
     def sendmail(self, sender, recipients, message):
         assert sender == "crm@example.invalid"
-        assert set(recipients) == {"client@example.invalid", "archive@example.invalid"}
-        MESSAGES.append(message.encode("utf-8"))
+        if set(recipients) == {"contact@myselfiebooth-paris.fr"}:
+            ADMIN_MESSAGES.append(BytesParser(policy=policy.default).parsebytes(message.encode("utf-8")))
+        else:
+            assert set(recipients) == {"client@example.invalid", "archive@example.invalid"}
+            MESSAGES.append(message.encode("utf-8"))
         return {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.quit()
 
     def quit(self):
         pass
@@ -176,6 +186,7 @@ def run_browser(base_url):
                 page.locator("#id_" + name).fill(value)
             page.locator("#submitStep").click()
             page.locator("#btn-confirm").wait_for()
+            assert not ADMIN_MESSAGES
             assert "Panneau XXL × 4 — 400 €" in page.locator("body").inner_text()
 
             # Vérifier que le retour ne perd pas la quantité choisie.
@@ -198,6 +209,12 @@ def run_browser(base_url):
             assert event.event_option.panneaux_xxl == 4
             assert event.event_option.panneaux_forfait == 400
             assert event.event_option.get_selected_options() == "4 panneaux XXL"
+            assert len(ADMIN_MESSAGES) == 1
+            alert = ADMIN_MESSAGES[0]
+            assert alert["To"] == "contact@myselfiebooth-paris.fr"
+            assert "Nouvelle demande de devis" in alert["Subject"]
+            assert str(event.num_devis) in alert["Subject"]
+            assert f"https://reservation.myselfiebooth-paris.fr/backend/info-event/{event.pk}/" in alert.get_content()
 
             detail_url = f"{base_url}/backend/info-event/{event.id}/"
             assert page.goto(detail_url).ok
@@ -268,7 +285,7 @@ def run_browser(base_url):
             option = load_event().event_option
             assert option.panneaux_xxl == 0 and option.panneaux_remise == 0
             assert not errors, errors
-            return {"mails_captures": len(MESSAGES), "bornes_acompte": [599, 600, 999, 1000]}
+            return {"mails_captures": len(MESSAGES), "alertes_internes": len(ADMIN_MESSAGES), "bornes_acompte": [599, 600, 999, 1000]}
         except Exception:
             page.screenshot(path=str(RESULTS / "echec.png"))
             raise
