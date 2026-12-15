@@ -28,11 +28,21 @@ logger = logging.getLogger(__name__)
 
 FORM_PENDING = 'Formulaire : confirmation non terminée'
 
+AUTONOMOUS_OPTIONS = (
+    ('PanneauFontaine', 'Panneau fontaine', 'Panneau-fontaine.jpg', 'Entrée premium'),
+    ('Phonebooth', 'Livre d’or audio', 'phonebooth.jpg', 'Messages vocaux'),
+    ('VideoLivreOr', 'Livre d’or vidéo', 'Livre-dor-video.jpg', 'Messages vidéo'),
+    ('LivreOr', 'Livre d’or papier', 'Livre-dor.jpg', 'Souvenir écrit'),
+    ('PanneauBienvenue', 'Panneau de bienvenue', 'Welcomeboard.jpg', 'Accueil personnalisé'),
+    ('Holo3D', 'Hologramme 3D', '3dHolo.jpg', 'Effet visuel'),
+)
+AUTONOMOUS_OPTION_LABELS = {code: label for code, label, _, _ in AUTONOMOUS_OPTIONS}
+
 
 def _validate_quote_fields(post):
     """Contrôle serveur : la première étape est désormais enregistrée en base."""
     required = ('mail', 'numero_telephone', 'date_evenement', 'ville_evenement',
-                'code_postal_evenement', 'adresse_evenement', 'selectedImages')
+                'code_postal_evenement', 'adresse_evenement')
     if any(not str(post.get(field) or '').strip() for field in required):
         raise ValueError('Veuillez compléter tous les champs obligatoires.')
     if not (post.get('raison_sociale') or (post.get('nom') and post.get('prenom'))):
@@ -55,14 +65,19 @@ def _validate_quote_fields(post):
     if not (str(post.get('code_postal_evenement') or '').isdigit() and len(post['code_postal_evenement']) == 5):
         raise ValueError('Code postal invalide.')
     allowed = {'Photobooth', 'Miroirbooth', '360Booth', 'Voguebooth', 'Ipadbooth', '360Airbooth'}
-    products = set(post['selectedImages'].split(','))
-    if not products or not products <= allowed:
+    products = set(filter(None, (post.get('selectedImages') or '').split(',')))
+    if not products <= allowed:
         raise ValueError('Sélectionnez une prestation valide.')
     if 'selectedOption' not in post:
         raise ValueError('Sélection des options manquante : veuillez reprendre le formulaire.')
     options = {code.strip() for code in (post.get('selectedOption') or '').split(',') if code.strip()}
     if not options <= set(OPTION_NAMES):
         raise ValueError('Sélection des options invalide : veuillez reprendre le formulaire.')
+    if not products:
+        if options.difference(AUTONOMOUS_OPTION_LABELS) or any(quantities):
+            raise ValueError('Les options liées nécessitent une animation compatible.')
+        if not options and post.get('avec_panneaux') != 'on':
+            raise ValueError('Sélectionnez au moins une prestation.')
     if post.get('type') == 'entreprise' and not str(post.get('raison_sociale') or '').strip():
         raise ValueError('Veuillez renseigner votre société.')
 
@@ -75,6 +90,7 @@ def demande_devis(request):
 
     if request.method == 'POST':
         form_data = request.POST.dict()
+        form_data.setdefault('selectedImages', '')
         try:
             quantite = quantite_panneaux(request.POST)
             form_data["avec_panneaux"] = "on" if quantite else ""
@@ -96,7 +112,14 @@ def demande_devis(request):
             logger.warning('Première étape devis refusée : données invalides.')
             return HttpResponseBadRequest(str(error))
         request.session['demande_devis_data'] = form_data
-        return render(request, 'app/frontend/confirmation.html', {'form_data': form_data})
+        option_labels = [
+            AUTONOMOUS_OPTION_LABELS.get(code, code)
+            for code in data['options'].split(',') if code
+        ]
+        return render(request, 'app/frontend/confirmation.html', {
+            'form_data': form_data,
+            'option_labels': ', '.join(option_labels),
+        })
 
     form_data = request.session.get('demande_devis_data', {})
     initial_data = QueryDict(mutable=True)
@@ -107,6 +130,7 @@ def demande_devis(request):
     return render(request, 'app/frontend/demande_devis.html', {
         'today_date': today_date_str,
         'date_dans_deux_ans': date_dans_deux_ans_str,
+        'autonomous_options': AUTONOMOUS_OPTIONS,
         'quantites_panneaux': TARIFS_PANNEAUX.items(),
         'panneaux_choisis': int(form_data.get('panneaux_xxl') or 0) or QUANTITE_PAR_DEFAUT,
         'form': initial_data

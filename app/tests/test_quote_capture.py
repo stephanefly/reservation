@@ -152,6 +152,52 @@ class QuoteCaptureTests(TestCase):
         for code in ("Phonebooth", "VideoLivreOr", "magnets=50", "PorteCles=100", "MagnetsSimple=150", "panneaux_xxl=4"):
             self.assertIn(code, log.reason)
 
+    def test_general_options_can_be_confirmed_without_a_booth(self):
+        CatalogEntry.objects.filter(kind="product", code="photobooth").update(auto_enabled=True)
+        data = dict(payload(), selectedImages="", selectedOption="Phonebooth",
+                    avec_panneaux="on", panneaux_xxl="3")
+        response = self.first_step(data)
+        self.assertContains(response, "Livre d’or audio")
+        self.assertContains(response, "Panneau XXL × 3")
+        self.assertNotContains(response, "Animateur sur place")
+        event = Event.objects.get()
+        self.assertFalse(event.event_product.get_selected_booths())
+        self.assertTrue(event.event_option.Phonebooth)
+        self.assertEqual(event.event_option.panneaux_forfait, 350)
+
+        request = self.factory.post("/confirmation/", {})
+        request.session = self.session
+        with patch.object(frontend_module, "create_google_contact"), \
+             patch.object(frontend_module, "send_mail_event") as sender:
+            self.assertEqual(confirmation(request).status_code, 302)
+            sender.assert_not_called()
+        self.assertEqual(Event.objects.count(), 1)
+        self.assertEqual(AutoQuoteLog.objects.get(event_id=event.pk).outcome, "manual")
+
+        from app.module.devis_pdf.generate_pdf import generate_pdf_devis
+        from pypdf import PdfReader
+
+        event.refresh_from_db()
+        pdf = generate_pdf_devis(event)
+        pdf_text = PdfReader(pdf).pages[0].extract_text()
+        self.assertIn("PhoneBooth", pdf_text)
+        self.assertIn("Panneau XXL", pdf_text)
+        self.assertNotIn("Galerie Web", pdf_text)
+
+    def test_panneaux_can_be_requested_alone(self):
+        data = dict(payload(), selectedImages="", avec_panneaux="on", panneaux_xxl="1")
+        self.assertContains(self.first_step(data), "Panneau XXL × 1")
+        self.assertEqual(Event.objects.get().event_option.panneaux_xxl, 1)
+        self.assertEqual(self.final_step().status_code, 302)
+
+    def test_empty_selection_and_linked_options_alone_are_rejected(self):
+        for fields in ({}, {"selectedOption": "Fond360"}, {"magnets_range": "50"},
+                       {"selectedOption": "Phonebooth,Fond360"}):
+            with self.subTest(fields=fields):
+                data = dict(payload(), selectedImages="", **fields)
+                self.assertEqual(self.first_step(data).status_code, 400)
+        self.assertFalse(Event.objects.exists())
+
     def test_final_guard_blocks_even_if_engine_returns_eligible(self):
         from quote_control.service import process_instant_quote
         from app.module.data_bdd.instant_quote import preparer_et_envoyer_devis

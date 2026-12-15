@@ -26,7 +26,7 @@ def get_confirmation_data(request):
             "ville": request.POST.get('ville_evenement'),
             "code_postal": request.POST.get('code_postal_evenement').strip(),
         },
-        "product": request.POST.get('selectedImages'),
+        "product": request.POST.get('selectedImages') or '',
         "options": ','.join(code.strip() for code in (request.POST.get('selectedOption') or '').split(',') if code.strip()),
         "magnets_range": int(request.POST.get('magnets_range') or 0),
         "PorteCles_range": int(request.POST.get('PorteCles_range') or 0),

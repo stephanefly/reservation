@@ -14,9 +14,11 @@ def make_tableau(event):
 
     data_tableau_devis = [['Description', 'Prix unitaire', 'Quantité', 'Réduction', 'Total']]
 
-    ligne_forfait, total_product = prix_ligne_product(event)
-    data_tableau_devis.append(ligne_forfait)
-    total_brut_devis += total_product
+    has_booth = bool(event.event_product.get_selected_booths())
+    if has_booth or event.prix_brut or event.reduc_product:
+        ligne_forfait, total_product = prix_ligne_product(event)
+        data_tableau_devis.append(ligne_forfait)
+        total_brut_devis += total_product
 
     livraison_details = "\n".join([
         str(event.event_details.date_evenement.strftime('%d/%m/%Y')),
@@ -45,10 +47,11 @@ def make_tableau(event):
 
     total_brut_devis += int_prix_livraison
 
-    data_tableau_devis += [
-        ['Personnalisation', '0 €', '1', "", '0 €'],
-        ['Galerie Web', '0 €', '1', "", '0 €'],
-    ]
+    if has_booth:
+        data_tableau_devis += [
+            ['Personnalisation', '0 €', '1', "", '0 €'],
+            ['Galerie Web', '0 €', '1', "", '0 €'],
+        ]
 
     data_tableau_devis, total_option = prix_ligne_option(event, data_tableau_devis)
     total_brut_devis += total_option

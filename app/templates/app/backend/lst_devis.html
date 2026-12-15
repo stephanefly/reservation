@@ -472,6 +472,8 @@
                                 {% if event.event_product.voguebooth %}<span class="quote-row-summary__product-tag">VogueBooth</span>{% endif %}
                                 {% if event.event_product.ipadbooth %}<span class="quote-row-summary__product-tag">iPadBooth</span>{% endif %}
                                 {% if event.event_product.airbooth %}<span class="quote-row-summary__product-tag">AirBooth</span>{% endif %}
+                            {% elif event.event_option.get_selected_options %}
+                                <span class="quote-row-summary__product-tag">{{ event.event_option.get_selected_options }}</span>
                             {% else %}<span class="quote-row-summary__missing">—</span>{% endif %}
                         </span>
                     </span>
