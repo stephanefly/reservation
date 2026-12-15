@@ -132,6 +132,19 @@ def run_browser(base_url):
             assert page.goto(base_url + "/").ok
             assert analytics_events() == ["page_view"]
             assert google_tag_requests
+            previews = {
+                "Photobooth": ("Mur floral", "Magnets photos", "Porte-clés photos", "Magnets simples"),
+                "Miroirbooth": ("Mur floral", "Magnets photos", "Porte-clés photos", "Magnets simples"),
+                "360Booth": ("Fond 360",),
+                "360Airbooth": ("Fond 360",),
+                "Voguebooth": ("Photographe Vogue Booth", "Impression Vogue Booth"),
+            }
+            for code, labels in previews.items():
+                preview = page.locator(f'.selectable-image[data-value="{code}"] .product-options-preview')
+                assert preview.is_visible()
+                assert preview.inner_text().splitlines()[-1].split(" · ") == list(labels)
+            assert not page.locator('.selectable-image[data-value="Ipadbooth"] .product-options-preview').count()
+            assert not page.locator("#relatedOptionsStep").is_visible()
             audio = page.get_by_role("button", name="Livre d’or audio")
             assert audio.is_visible()
             page.locator("#nextStep").click()

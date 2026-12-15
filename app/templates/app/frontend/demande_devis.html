@@ -78,7 +78,7 @@
                         <div class="choice-content">
                             <strong>Vogue Booth</strong>
                             <span>Style magazine, très fort visuellement pour mariages et soirées haut de gamme.</span>
-                            <div class="product-inclusions"><b>Inclus dans votre prestation</b><ul><li>Livraison et installation</li><li>Personnalisation du visuel</li><li>Décor lumineux</li></ul><p class="product-extra">Photographe et impressions en option</p></div>
+                            <div class="product-inclusions"><b>Inclus dans votre prestation</b><ul><li>Livraison et installation</li><li>Personnalisation du visuel</li><li>Décor lumineux</li></ul></div>
                         </div>
                     </article>
 
@@ -766,6 +766,19 @@
 
     .product-inclusions { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(244,220,127,.35); font-size: 12px; line-height: 1.4; color: #eee; }
     .product-inclusions b { color: #f4dc7f; font-size: 12px; }
+
+    .product-options-preview {
+        margin: 8px 0 0;
+        color: #eee;
+        font-size: 12px;
+        line-height: 1.45;
+    }
+
+    .product-options-preview b {
+        display: block;
+        color: #f4dc7f;
+        margin-bottom: 2px;
+    }
     .product-inclusions ul { list-style: none; padding: 0; margin: 6px 0 0; }
     .product-inclusions li { position: relative; padding-left: 15px; margin: 4px 0; }
     .product-inclusions li::before { content: "✓"; position: absolute; left: 0; color: #f4dc7f; }
@@ -1657,6 +1670,27 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    function showRelatedOptionsPreviews() {
+        const zones = Array.from(relatedOptionsStep.querySelectorAll(".linked-option-zone"));
+
+        document.querySelectorAll(".selectable-image").forEach(function (card) {
+            const compatibleZones = zones.filter(zone => optionIsCompatible(zone.dataset.for, [card.dataset.value]));
+            const titles = compatibleZones.flatMap(zone =>
+                Array.from(zone.querySelectorAll(".option-line-main strong"), label => label.textContent.trim())
+            );
+            if (!titles.length) {
+                return;
+            }
+
+            const preview = document.createElement("p");
+            preview.className = "product-options-preview";
+            const heading = document.createElement("b");
+            heading.textContent = "Options disponibles à l’étape 2";
+            preview.append(heading, [...new Set(titles)].join(" · "));
+            card.querySelector(".choice-content").append(preview);
+        });
+    }
+
     function resetQuantityOption(inputId) {
         const input = document.getElementById(inputId);
         if (!input) {
@@ -1972,6 +2006,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (wrapper) wrapper.classList.toggle("has-value", value > 0);
         updateQuantityDisplay(inputId);
     });
+    showRelatedOptionsPreviews();
     applySelectionsFromUrl();
     toggleClientType();
     updateRelatedOptionsVisibility();
