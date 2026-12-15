@@ -265,6 +265,59 @@
         font-size: 18px;
     }
 
+    .newsletter-consent {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        margin-top: 20px;
+        padding: 16px 18px;
+        border: 1px solid #e8dfc7;
+        border-radius: 16px;
+        background: #fffdf7;
+        cursor: pointer;
+    }
+
+    .newsletter-consent:has(input:checked) {
+        border-color: #9c7d39;
+        background: #fff8e6;
+    }
+
+    .newsletter-consent:focus-within {
+        outline: 2px solid #806221;
+        outline-offset: 3px;
+    }
+
+    .newsletter-consent input {
+        flex: 0 0 auto;
+        width: 20px;
+        height: 20px;
+        margin: 1px 0 0;
+        accent-color: #705318;
+        cursor: pointer;
+    }
+
+    .newsletter-consent__copy strong,
+    .newsletter-consent__copy span {
+        display: block;
+    }
+
+    .newsletter-consent__copy strong {
+        color: #262016;
+        font-size: 15px;
+        line-height: 1.4;
+    }
+
+    .newsletter-consent__copy span {
+        margin-top: 3px;
+        color: #5e5546;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .newsletter-consent + .actions {
+        margin-top: 16px;
+    }
+
     .actions {
         display: grid;
         grid-template-columns: 1fr;
@@ -659,9 +712,14 @@
 
                     {% url 'newsletter:dashboard' as newsletter_url %}
                     {% if newsletter_url %}
-                        <p><label><input type="checkbox" name="newsletter_opt_in" value="yes">
-                            Je souhaite recevoir la Newsletter MySelfieBooth par email. Je pourrai me désabonner à tout moment.
-                        </label></p>
+                        <label class="newsletter-consent" for="newsletter-opt-in">
+                            <input type="checkbox" id="newsletter-opt-in" name="newsletter_opt_in" value="yes"
+                                   aria-labelledby="newsletter-title" aria-describedby="newsletter-details">
+                            <span class="newsletter-consent__copy">
+                                <strong id="newsletter-title">Recevoir la newsletter MySelfieBooth</strong>
+                                <span id="newsletter-details">Les actualités par e-mail, avec la possibilité de se désabonner à tout moment.</span>
+                            </span>
+                        </label>
                     {% endif %}
                     <div class="actions">
                         <button type="submit" id="btn-confirm" class="btn-confirm-custom">
