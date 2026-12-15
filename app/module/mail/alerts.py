@@ -1,6 +1,7 @@
 """Alertes internes CRM. Aucune relance automatique n'est envoyée au client."""
 import logging
 import smtplib
+from datetime import date
 from email.message import EmailMessage
 
 from django.conf import settings
@@ -10,14 +11,14 @@ from django.core.validators import validate_email
 logger = logging.getLogger(__name__)
 
 
-def send_admin_alert(subject, body):
+def send_admin_alert(subject, body, *, recipient=None):
     """Alerter le responsable sans déclencher le moteur d'envoi client.
 
     La remise finale à la boîte du responsable reste à surveiller : IONOS
     n'accuse réception que de la soumission SMTP.
     """
     sender = str(getattr(settings, "MAIL_MYSELFIEBOOTH", "") or "").strip()
-    recipient = str(getattr(settings, "CRM_ALERT_EMAIL", "") or
+    recipient = str(recipient or getattr(settings, "CRM_ALERT_EMAIL", "") or
                     getattr(settings, "MAIL_ADMIN_CC", "") or "").strip()
     try:
         if not sender or not recipient or not recipient.isascii():
@@ -40,6 +41,26 @@ def send_admin_alert(subject, body):
         # Ne jamais faire échouer la demande client pour une alerte interne.
         logger.exception("Alerte CRM indisponible : consulter le tableau de suivi.")
         return False
+
+
+def notify_confirmed_quote(event):
+    """Signaler à l'équipe l'envoi définitif d'une demande web."""
+    details = event.event_details
+    event_date = date.fromisoformat(str(details.date_evenement))
+    identifier = event.num_devis or f"#{event.pk}"
+    url = f"https://reservation.myselfiebooth-paris.fr/backend/info-event/{event.pk}/"
+    body = (
+        "Une nouvelle demande de devis a été confirmée sur le formulaire MySelfieBooth.\n\n"
+        f"Demande : {identifier}\n"
+        f"Client : {event.client.nom}\n"
+        f"Événement : {event_date:%d/%m/%Y} à {details.ville_evenement}\n\n"
+        f"Ouvrir le dossier : {url}\n"
+    )
+    return send_admin_alert(
+        f"[MySelfieBooth] Nouvelle demande de devis · {identifier}",
+        body,
+        recipient="contact@myselfiebooth-paris.fr",
+    )
 
 
 def notify_failed_delivery(tracking_id):

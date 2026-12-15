@@ -22,6 +22,7 @@ from quote_control.models import CatalogEntry
 from app.module.data_bdd.event_pricing import OPTION_NAMES
 from quote_control.service import process_instant_quote
 from quote_control.public_pricing import get_public_catalogue
+from app.module.mail.alerts import notify_confirmed_quote
 from app.module.mail.send_mail_event import send_mail_event
 
 from ..module.google.contact import create_google_contact
@@ -174,6 +175,7 @@ def confirmation(request):
                 event.event_token = secrets.token_hex(32)
                 event.history_status = 'Formulaire : demande confirmée'
                 event.save(update_fields=['event_token', 'history_status'])
+                transaction.on_commit(lambda: notify_confirmed_quote(event), robust=True)
         except ValueError as error:
             return HttpResponseBadRequest(str(error))
 
