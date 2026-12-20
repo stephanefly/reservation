@@ -53,6 +53,7 @@ class InvoiceDeliveryTests(TestCase):
         self.assertIn("Client test", content)
         self.assertIn("15/12/2026", content)
         self.assertIn("Logo MySelfieBooth", content)
+        self.assertIn("nous vous les enverrons prochainement dans un e-mail séparé", content)
         self.assertIn(f'src="cid:{logo["Content-ID"][1:-1]}"', content)
         self.assertNotIn("mcusercontent.com", content)
         self.assertEqual(logo.get_content_type(), "image/png")
