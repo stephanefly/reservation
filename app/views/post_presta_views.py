@@ -1,6 +1,7 @@
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponseBadRequest
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 from django.utils import timezone
 from django.db import transaction
@@ -236,7 +237,7 @@ def post_presta(request):
     post_stats = {
         'total': len(events),
         'media_pending': sum(
-            not (event.event_post_presta and event.event_post_presta.collected and event.event_post_presta.sent)
+            not (event.event_post_presta and event.event_post_presta.sent)
             for event in events
         ),
         'payment_pending': sum(
@@ -265,6 +266,26 @@ def post_presta(request):
 
 
 # ------------------- Envoi médias -------------------
+
+@require_POST
+@login_required
+def mark_media_sent(request, event_id):
+    with transaction.atomic():
+        event = get_object_or_404(
+            Event.objects.select_for_update(), pk=event_id,
+            signer_at__isnull=False, status__in=POST_PRESTA_STATUSES,
+        )
+        post = get_object_or_404(EventPostPrestation.objects.select_for_update(), pk=event.event_post_presta_id)
+        if not post.sent or post.date_media_sent is None:
+            post.sent = True
+            post.date_media_sent = timezone.now()
+            post.save(update_fields=["sent", "date_media_sent"])
+        if event.status != "Sent Media":
+            event.status = "Sent Media"
+            event.save(update_fields=["status"])
+
+    return redirect(f"{reverse('post_presta')}#event-{event.pk}")
+
 
 @require_POST
 @login_required

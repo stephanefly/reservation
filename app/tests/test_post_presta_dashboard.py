@@ -7,12 +7,16 @@ import importlib
 
 from django.http import HttpRequest
 from django.template.loader import get_template
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import path
 from django.utils import timezone
 
-from app.models import Client, Event, EventDetails, EventPostPrestation, EventTemplate
+from app.models import Client, EmailTracking, Event, EventDetails, EventOption, EventPostPrestation, EventProduct, EventTemplate
 
 post_views = importlib.import_module("app.views.post_presta_views")
+media_worker = importlib.import_module("app.module.cloud.send_media")
+
+urlpatterns = [path("post-presta/", post_views.post_presta, name="post_presta")]
 
 
 class PostPrestaDashboardTests(SimpleTestCase):
@@ -27,7 +31,7 @@ class PostPrestaDashboardTests(SimpleTestCase):
 
     def test_overview_counts_only_open_events(self):
         complete = SimpleNamespace(event_post_presta=SimpleNamespace(
-            collected=True, sent=True, client_paid=True, members_paid=True,
+            collected=False, sent=True, client_paid=True, members_paid=True,
             feedback_message=False, feedback_google=True,
             post_photo=True, post_montage=True,
         ))
@@ -91,7 +95,9 @@ class PostPrestaDashboardTests(SimpleTestCase):
         self.assertIn('data-post-publication="montage"', source)
 
     def test_template_compiles(self):
-        self.assertIsNotNone(get_template("app/backend/post_presta.html"))
+        source = get_template("app/backend/post_presta.html").template.source
+        self.assertIn("{% url 'mark_media_sent' event.id %}", source)
+        self.assertIn("OK, médias envoyés", source)
 
 
 class PostPrestaProfessionalPaymentTests(TestCase):
@@ -169,6 +175,66 @@ class PostPrestaBulkActionTests(TestCase):
         self.assertFalse(self.event.event_post_presta.sent)
         self.assertIn(b'"skipped": true', self.apply("media").content)
         self.assertIn(b'"skipped": true', self.apply("finish").content)
+
+    def mark_manually(self):
+        request = RequestFactory().post("/")
+        request.user = SimpleNamespace(is_authenticated=True)
+        return post_views.mark_media_sent(request, self.event.pk)
+
+    @override_settings(ROOT_URLCONF=__name__)
+    @patch.object(post_views, "send_mail_event")
+    def test_manual_send_marks_delivery_without_links_or_email(self, send):
+        self.event.status = "Pending"
+        self.event.save(update_fields=["status"])
+        result = self.mark_manually()
+        self.assertEqual(result.status_code, 302)
+        self.assertEqual(result.url, f"/post-presta/#event-{self.event.pk}")
+
+        self.event.refresh_from_db()
+        post = self.event.event_post_presta
+        self.assertEqual(self.event.status, "Sent Media")
+        self.assertEqual(self.event.history_status, "Pending, Sent Media")
+        self.assertTrue(post.sent)
+        self.assertFalse(post.collected)
+        self.assertIsNone(post.link_media_shared)
+        self.assertIsNotNone(post.date_media_sent)
+        date_sent = post.date_media_sent
+        self.mark_manually()
+        post.refresh_from_db()
+        self.assertEqual(post.date_media_sent, date_sent)
+        send.assert_not_called()
+
+    @override_settings(ROOT_URLCONF=__name__)
+    @patch.object(media_worker, "send_mail_event")
+    def test_worker_skips_when_delivery_is_marked_during_preparation(self, send):
+        self.configure_queued_media()
+
+        def finish_manually(_):
+            self.mark_manually()
+            return {}
+
+        with patch.object(media_worker, "get_pcloud_event_folder_data", side_effect=finish_manually):
+            self.assertFalse(media_worker.send_media_logic(self.event.pk))
+        send.assert_not_called()
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.status, "Sent Media")
+
+    def configure_queued_media(self):
+        self.event.status = "Pending"
+        self.event.event_product = EventProduct.objects.create(miroirbooth=True)
+        self.event.event_option = EventOption.objects.create()
+        self.event.save(update_fields=["status", "event_product", "event_option"])
+
+    def test_worker_preserves_the_delivery_log_on_smtp_failure(self):
+        self.configure_queued_media()
+
+        def fail_send(event, mail_type):
+            EmailTracking.objects.create(event_traced=event.pk, mail_type=mail_type, delivery_status="unknown")
+            raise OSError("Résultat SMTP inconnu")
+
+        with patch.object(media_worker, "send_mail_event", side_effect=fail_send), self.assertRaises(OSError):
+            media_worker.send_media_logic(self.event.pk)
+        self.assertTrue(EmailTracking.objects.filter(event_traced=self.event.pk, delivery_status="unknown").exists())
 
     def test_finish_removes_the_event_from_bulk_actions(self):
         self.assertEqual(self.apply("finish").status_code, 200)

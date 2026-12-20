@@ -31,22 +31,26 @@ except Exception:
 
 from app.models import Event
 from app.module.cloud.send_media import send_media_logic
+from django.db import transaction
 
 events = Event.objects.filter(status='Pending')
 
 for event in events:
     print(f"\n==============================")
-    print(f"[TEMPLATE] {event.event_template.directory_name}")
-    print(f"[STATUS] Starting send_media_logic...")
+    print(f"[EVENT] {event.pk}")
+    print("[STATUS] Starting send_media_logic...")
 
     try:
-        send_media_logic(event.id)
-        event.status = "Sent Media"
-        event.save(update_fields=["status"])
-        print(f"[RESULT] Sent Media OK")
+        if send_media_logic(event.pk):
+            print("[RESULT] Sent Media OK")
+        else:
+            print("[RESULT] Dossier sorti de la file d’envoi")
 
     except Exception as e:
-        event.status = "Media KO"
-        event.save(update_fields=["status"])
-        print(f"[RESULT] Media KO")
+        with transaction.atomic():
+            pending = Event.objects.select_for_update().filter(pk=event.pk, status="Pending").first()
+            if pending is not None:
+                pending.status = "Media KO"
+                pending.save(update_fields=["status"])
+                print("[RESULT] Media KO")
         print(f"[ERROR] {str(e)}")

@@ -61,7 +61,7 @@
         <tbody>
           {% for event in lst_post_event %}
           <tr data-event-id="{{ event.id }}" data-action-url="{% url 'post_presta_bulk_action' event.id %}"
-              data-post-media="{% if event.event_post_presta.collected and event.event_post_presta.sent %}ok{% else %}todo{% endif %}"
+              data-post-media="{% if event.event_post_presta.sent %}ok{% else %}todo{% endif %}"
               data-post-published="{% if event.event_post_presta.post_photo or event.event_post_presta.post_montage %}ok{% else %}todo{% endif %}"
               data-post-payment="{% if event.event_post_presta.client_paid and event.event_post_presta.members_paid %}ok{% else %}todo{% endif %}"
               data-post-review="{% if event.event_post_presta.feedback_message or event.event_post_presta.feedback_google %}ok{% else %}todo{% endif %}">
@@ -69,7 +69,7 @@
             <td class="post-summary-table__client">{{ event.client.nom }}</td>
             <td data-order="{{ event.event_details.date_evenement|date:'Y-m-d' }}">{{ event.event_details.date_evenement|date:"d/m/Y" }}</td>
             <td><span class="backend-status {% if event.status == 'Pending' %}backend-status--warning{% elif event.status == 'Sent Media' %}backend-status--success{% elif event.status == 'Post Presta' %}backend-status--purple{% elif event.status == 'Media KO' %}backend-status--danger{% endif %}">{{ event.status }}</span></td>
-            <td>{% if event.event_post_presta.collected and event.event_post_presta.sent %}<span class="backend-status backend-status--success">Envoyés</span>{% elif event.event_post_presta.collected %}<span class="backend-status backend-status--warning">À envoyer</span>{% else %}<span class="backend-status backend-status--danger">À collecter</span>{% endif %}</td>
+            <td>{% if event.event_post_presta.sent %}<span class="backend-status backend-status--success">Envoyés</span>{% elif event.event_post_presta.collected %}<span class="backend-status backend-status--warning">À envoyer</span>{% else %}<span class="backend-status backend-status--danger">À collecter</span>{% endif %}</td>
             <td>{% if event.event_post_presta.feedback_message or event.event_post_presta.feedback_google %}<span class="backend-status backend-status--success">Reçu</span>{% else %}<span class="backend-status backend-status--warning">En attente</span>{% endif %}</td>
             <td>
               {% if event.event_post_presta.client_paid %}<span class="backend-status backend-status--success">Client payé</span>{% else %}<span class="backend-status backend-status--warning">Client non payé</span>{% endif %}
@@ -141,7 +141,18 @@
               <div><span>Collecte des médias</span><strong>{% if event.event_post_presta.collected %}Fait{% else %}À collecter{% endif %}</strong></div>
               <div><span>Dossier local</span><strong>P:\\CLIENT-EVENT\\{{ event.event_template.directory_name }}</strong></div>
               <div><span>Accès client</span><strong>{% if event.event_post_presta.link_media_shared %}<a href="{{ event.event_post_presta.link_media_shared }}" target="_blank" rel="noopener noreferrer">Ouvrir le lien média</a>{% else %}Aucun lien{% endif %}</strong></div>
-              <div><span>Envoi des médias</span><strong>{% if event.event_post_presta.sent %}Envoyé le {{ event.event_post_presta.date_media_sent|date:"d/m/Y" }}{% else %}En attente{% endif %}</strong></div>
+              <div>
+                <span>Envoi des médias</span>
+                {% if event.event_post_presta.sent %}
+                  <strong>Envoyé{% if event.event_post_presta.date_media_sent %} le {{ event.event_post_presta.date_media_sent|date:"d/m/Y" }}{% endif %}</strong>
+                {% else %}
+                  <strong>En attente</strong>
+                  <form method="POST" action="{% url 'mark_media_sent' event.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-outline-success btn-sm" type="submit">OK, médias envoyés</button>
+                  </form>
+                {% endif %}
+              </div>
               <div class="post-info-grid__action"><span>Action</span><form method="POST" action="{% url 'send_media' event.id %}">{% csrf_token %}<label for="link-video-360-{{ event.id }}">Lien galerie vidéo 360 Booth</label><input id="link-video-360-{{ event.id }}" class="form-control" type="url" name="link_video_360" maxlength="1000" value="{{ event.event_post_presta.link_video_360|default_if_none:'' }}" placeholder="https://…">{% if event.event_option.Phonebooth or event.event_option.VideoLivreOr or event.event_post_presta.link_guestbook %}<label for="link-guestbook-{{ event.id }}">Lien livre d’or audio / vidéo</label><input id="link-guestbook-{{ event.id }}" class="form-control" type="url" name="link_guestbook" maxlength="1000" value="{{ event.event_post_presta.link_guestbook|default_if_none:'' }}" placeholder="https://…">{% endif %}<button class="btn btn-secondary" type="submit" name="save_link_only" value="1">Enregistrer les liens</button><button class="btn btn-primary" type="submit">Envoyer les fichiers</button></form></div>
             </div>
           </section>

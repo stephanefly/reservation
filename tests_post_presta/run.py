@@ -18,19 +18,21 @@ def main():
         package.__path__ = [str(root.joinpath(*name.split(".")))]
         sys.modules[name] = package
 
-    for module_name, function_name in (
-        ("app.module.mail.send_mail_event", "send_mail_event"),
-        ("app.module.cloud.send_media", "send_media_logic"),
-    ):
-        module = types.ModuleType(module_name)
-        setattr(module, function_name, lambda *args, **kwargs: None)
-        sys.modules[module_name] = module
+    fake_mail = types.ModuleType("app.module.mail.send_mail_event")
+    fake_mail.send_mail_event = lambda *args, **kwargs: None
+    sys.modules[fake_mail.__name__] = fake_mail
+
+    fake_timelapse = types.ModuleType("app.module.cloud.create_timelaps")
+    fake_timelapse.get_pcloud_print_folder = lambda *args, **kwargs: None
+    fake_timelapse.create_timelaps = lambda *args, **kwargs: None
+    sys.modules[fake_timelapse.__name__] = fake_timelapse
 
     # Neutraliser aussi le client pCloud : son module normal lit settings.yaml
     # directement et n'est pas chargé dans le runner isolé.
     fake_cloud = types.ModuleType("app.module.cloud.get_pcloud_data")
     fake_cloud.get_pcloud_event_folder_data = lambda *args, **kwargs: None
     fake_cloud.get_pcloud_link_event_folder = lambda *args, **kwargs: ""
+    fake_cloud.find_pcloud_empty_folder = lambda *args, **kwargs: None
     sys.modules[fake_cloud.__name__] = fake_cloud
 
     settings.configure(
