@@ -1,9 +1,11 @@
 import os
 import smtplib
 from email.mime.multipart import MIMEMultipart
+from email.mime.image import MIMEImage
 from email.mime.text import MIMEText
-from email.utils import formataddr
+from email.utils import formataddr, make_msgid
 from email.mime.application import MIMEApplication
+from pathlib import Path
 from bs4 import BeautifulSoup
 import requests
 from datetime import datetime
@@ -27,7 +29,10 @@ def send_mail_event(event, mail_type):
         with open(template_path, 'r', encoding='utf-8') as fichier_html:
             soup = BeautifulSoup(fichier_html.read(), 'html.parser')
         soup_completed = complete_mail(event, soup, mail_type, tracking=delivery)
-        msg.attach(MIMEText(soup_completed.prettify(), 'html'))
+        if mail_type == 'facture':
+            msg.attach(invoice_html_with_logo(soup_completed))
+        else:
+            msg.attach(MIMEText(soup_completed.prettify(), 'html'))
         if file_to_send:
             msg.attach(complete_mail_with_file_to_send(event, file_to_send))
     except Exception:
@@ -41,6 +46,22 @@ def send_mail_event(event, mail_type):
         event.client.nb_relance_avis = (event.client.nb_relance_avis or 0) + 1
         event.client.save(update_fields=["nb_relance_avis"])
     return result
+
+
+def invoice_html_with_logo(soup):
+    # Keep the HTML and its logo together, with the PDF attached separately.
+    content_id = make_msgid(domain='myselfiebooth-paris.fr')
+    soup.find('img', class_='logo')['src'] = f'cid:{content_id[1:-1]}'
+    related = MIMEMultipart('related', type='text/html')
+    related.attach(MIMEText(soup.prettify(), 'html'))
+
+    logo_path = Path(settings.BASE_DIR) / 'app/static/img/logo-myselfiebooth-mail.png'
+    logo = MIMEImage(logo_path.read_bytes(), _subtype='png')
+    logo['Content-ID'] = content_id
+    logo.add_header('Content-Disposition', 'inline', filename='logo-myselfiebooth.png')
+    related.attach(logo)
+    return related
+
 
 def complete_mail_with_file_to_send(event, file_to_send):
 

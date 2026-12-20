@@ -1,4 +1,5 @@
 from email import message_from_string
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from django.conf import settings
@@ -44,12 +45,21 @@ class InvoiceDeliveryTests(TestCase):
         self.assertIn("client@example.invalid", recipients)
         message = message_from_string(wire_message)
         self.assertEqual(message["Subject"], "Votre facture MySelfieBooth F261233882")
-        html = next(part for part in message.walk() if part.get_content_type() == "text/html")
+        related, attachment = message.get_payload()
+        self.assertEqual(related.get_content_type(), "multipart/related")
+        html, logo = related.get_payload()
+        self.assertEqual(html.get_content_type(), "text/html")
         content = html.get_payload(decode=True).decode(html.get_content_charset())
         self.assertIn("Client test", content)
         self.assertIn("15/12/2026", content)
         self.assertIn("Logo MySelfieBooth", content)
-        attachment = next(part for part in message.walk() if part.get_content_type() == "application/pdf")
+        self.assertIn(f'src="cid:{logo["Content-ID"][1:-1]}"', content)
+        self.assertNotIn("mcusercontent.com", content)
+        self.assertEqual(logo.get_content_type(), "image/png")
+        self.assertEqual(logo.get_content_disposition(), "inline")
+        logo_path = Path(settings.BASE_DIR) / "app/static/img/logo-myselfiebooth-mail.png"
+        self.assertEqual(logo.get_payload(decode=True), logo_path.read_bytes())
+        self.assertEqual(attachment.get_content_type(), "application/pdf")
         self.assertEqual(attachment.get_filename(), "Facture-F261233882.pdf")
         self.assertTrue(attachment.get_payload(decode=True).startswith(b"%PDF-"))
 
