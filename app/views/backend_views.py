@@ -1,13 +1,16 @@
+import logging
+
 from django.shortcuts import render, redirect, get_object_or_404
 from ..forms import ValidationForm
 from ..models import Event, EventAcompte, EventTemplate, EmailTracking
 
 from ..module.data_bdd.update_event import update_data, process_validation_event
 from app.module.mail.send_mail_event import send_mail_event
+from app.module.mail.delivery import InvoiceDeliveryBlocked
 from django.utils.timezone import now
 
 from ..module.mail.test_mail_devis import test_mail_devis
-from ..module.devis_pdf.generate_pdf import generate_pdf_devis, generate_pdf_facture
+from ..module.devis_pdf.generate_pdf import InvoiceDataError, generate_pdf_devis, generate_pdf_facture
 from django.views.decorators.http import require_http_methods
 from django.http import HttpResponse, HttpResponseBadRequest
 from app.module.data_bdd.panneau_xxl import TARIFS_PANNEAUX, QUANTITE_PAR_DEFAUT, quantite_panneaux, appliquer_panneaux
@@ -21,6 +24,9 @@ from quote_control.models import CatalogEntry
 from datetime import timedelta
 from django.utils import timezone
 from app.models import EmailMailboxCheck
+
+
+logger = logging.getLogger(__name__)
 
 
 def lst_devis(request):
@@ -209,6 +215,30 @@ def generate_facture_pdf(request, event_id):
     response = HttpResponse(buffer, content_type='application/pdf')
     response['Content-Disposition'] = 'attachment; filename="facture.pdf"'
     return response
+
+
+@require_http_methods(["POST"])
+def envoi_mail_facture(request, event_id):
+    event = get_object_or_404(Event.objects.select_related("client"), pk=event_id)
+    mail = False
+    error = None
+    status = 200
+    try:
+        mail = send_mail_event(event, "facture")
+    except InvoiceDeliveryBlocked as exc:
+        error, status = str(exc), 409
+    except InvoiceDataError as exc:
+        error, status = str(exc), 400
+    except Exception:
+        logger.exception("Échec de l’envoi de la facture du dossier %s", event.pk)
+    if not mail and error is None:
+        error = "L’envoi n’a pas été confirmé. Consultez le journal des envois avant de réessayer."
+        status = 502
+    return render(request, "app/backend/retour_lst_devis.html", {
+        "mail": mail,
+        "facture_event": event,
+        "invoice_error": error,
+    }, status=status)
 
 
 # Vue qui affiche la page de confirmation

@@ -23,6 +23,9 @@ def complete_mail(event, soup, mail_type, tracking=None):
     elif mail_type == 'relance_espace_client':
         _handle_relance_espace_client(event, soup)
 
+    elif mail_type == 'facture':
+        soup.find('b', class_='numero_facture').string = f'F{event.num_devis}'
+
     _handle_unsubscribe(event, soup)
 
     return soup

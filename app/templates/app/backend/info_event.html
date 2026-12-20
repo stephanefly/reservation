@@ -407,6 +407,10 @@
                 <div class="event-action-grid">
                     <form method="POST" action="{% url 'generate_devis_pdf' event.id %}">{% csrf_token %}<button class="event-action-button" type="submit"><i class="fas fa-file-pdf"></i> Générer le devis</button></form>
                     <form method="POST" action="{% url 'generate_facture_pdf' event.id %}">{% csrf_token %}<button class="event-action-button" type="submit"><i class="fas fa-receipt"></i> Générer la facture</button></form>
+                    <form method="POST" action="{% url 'envoi_mail_facture' event.id %}">
+                        {% csrf_token %}
+                        <button class="event-action-button" type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i> Envoyer la facture</button>
+                    </form>
                     <form method="POST" action="{% url 'confirmation_envoi_mail' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--warning" type="submit"><i class="fas fa-paper-plane"></i> Envoyer le devis</button></form>
                     <form method="POST" action="{% url 'confirmation_val_devis' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--success" type="submit"><i class="fas fa-check"></i> Valider le devis</button></form>
                     <form method="POST" action="{% url 'relance_espace_client' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--warning" type="submit"><i class="fas fa-redo-alt"></i> Relancer l'espace client</button></form>

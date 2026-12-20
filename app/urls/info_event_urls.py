@@ -1,7 +1,7 @@
 from django.urls import path
 from ..views import (
     lst_devis, info_event, update_event, generate_devis_pdf,
-    generate_facture_pdf, confirmation_val_devis, confirmation_del_devis,
+    generate_facture_pdf, envoi_mail_facture, confirmation_val_devis, confirmation_del_devis,
     del_devis, refused_devis, confirmation_envoi_mail, envoi_mail_devis, rappel_devis_client,
     prolongation_devis_client, phonebooth_offert_devis_client, last_chance_devis_client, last_rappel_devis_client,
     view_test_mail_devis,
@@ -13,6 +13,7 @@ urlpatterns = [
     path('event/update/<int:id>/', update_event, name='update_event'),
     path('generate-pdf/<int:event_id>/', generate_devis_pdf, name='generate_devis_pdf'),
     path('generate-facture-pdf/<int:event_id>/', generate_facture_pdf, name='generate_facture_pdf'),
+    path('envoi-mail-facture/<int:event_id>/', envoi_mail_facture, name='envoi_mail_facture'),
     path('confirmation/val/<int:id>/', confirmation_val_devis, name='confirmation_val_devis'),
     path('confirmation/del/<int:event_id>/', confirmation_del_devis, name='confirmation_del_devis'),
     path('del/<int:id>/', del_devis, name='del_devis'),

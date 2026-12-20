@@ -192,7 +192,20 @@ def generate_pdf_devis(event):
     return buffer
 
 
-def generate_pdf_facture(event):
+class InvoiceDataError(ValueError):
+    pass
+
+
+def generate_pdf_facture(event, *, check_validated_total=False):
+    if check_validated_total and (
+        not event.num_devis or event.prix_valided is None or event.prix_valided < 0
+        or not event.event_product_id or not event.event_option_id
+    ):
+        raise InvoiceDataError("Vérifiez le numéro de devis, le montant validé et les produits du dossier avant l’envoi.")
+
+    data_tableau_devis, total_brut_devis, _ = make_tableau(event)
+    if check_validated_total and total_brut_devis - (event.reduc_all or 0) != event.prix_valided:
+        raise InvoiceDataError("Le total du PDF diffère du montant validé. Vérifiez le dossier avant l’envoi.")
 
     # Créez un objet BytesIO pour stocker le PDF en mémoire
     buffer = BytesIO()
@@ -243,8 +256,6 @@ def generate_pdf_facture(event):
     # ----------------------------------------------------------------------------------------
 
     # Ajouter un tableau pour les articles
-    data_tableau_devis, total_brut_devis, acompte = make_tableau(event)
-
     if event.event_acompte:
         data_tableau_devis, total_brut_devis = add_acompte_mention(event, data_tableau_devis, total_brut_devis)
 

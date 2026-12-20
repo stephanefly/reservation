@@ -10,15 +10,39 @@ from django.conf import settings
 from django.utils import timezone
 from django.db import transaction
 
-from app.models import EmailTracking
+from app.models import EmailTracking, Event
 
 logger = logging.getLogger(__name__)
 
 
+class InvoiceDeliveryBlocked(ValueError):
+    pass
+
+
 def begin_delivery(event, mail_type):
+    if mail_type == "facture":
+        recipient = (event.client.mail or "").strip()
+        try:
+            validate_email(recipient)
+        except ValidationError as exc:
+            raise InvoiceDeliveryBlocked("Renseignez une adresse e-mail client valide sur la fiche.") from exc
+
+        with transaction.atomic():
+            Event.objects.select_for_update().get(pk=event.pk)
+            attempts = EmailTracking.objects.filter(event_traced=event.pk, mail_type=mail_type)
+            if attempts.filter(delivery_status__in=("accepted", "delivered", "delayed")).exists():
+                raise InvoiceDeliveryBlocked("Cette facture a déjà été envoyée depuis le CRM.")
+            if attempts.filter(delivery_status__in=("preparing", "unknown")).exists():
+                raise InvoiceDeliveryBlocked("Un envoi est en cours ou son résultat est incertain. Consultez le journal des envois.")
+            return _record_delivery(event, mail_type, recipient)
+
     recipient = event.client.mail.strip()
     if EmailTracking.objects.filter(event_traced=event.id, mail_type=mail_type, recipient__iexact=recipient, delivery_status="unknown").exists():
         raise ValueError("Un envoi précédent est incertain. Vérifier et résoudre son état avant de renvoyer ce type de mail.")
+    return _record_delivery(event, mail_type, recipient)
+
+
+def _record_delivery(event, mail_type, recipient):
     domain = settings.MAIL_MYSELFIEBOOTH.rsplit("@", 1)[-1]
     return EmailTracking.objects.create(event_traced=event.id, status_devis=event.status, opening_tracked=False, delivery_status="preparing", recipient=recipient,
                                        mail_type=mail_type, message_id=make_msgid(domain=domain))

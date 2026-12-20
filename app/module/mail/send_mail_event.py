@@ -44,6 +44,14 @@ def send_mail_event(event, mail_type):
 
 def complete_mail_with_file_to_send(event, file_to_send):
 
+    if 'facture_file' in file_to_send:
+        from app.module.devis_pdf.generate_pdf import generate_pdf_facture
+
+        buffer = generate_pdf_facture(event, check_validated_total=True)
+        part = MIMEApplication(buffer.getvalue(), _subtype='pdf')
+        part.add_header('Content-Disposition', 'attachment', filename=f'Facture-F{event.num_devis}.pdf')
+        return part
+
     # Si c'est un devis, générer et attacher le PDF
     if 'devis_file' in file_to_send:
         from app.module.data_bdd.post_form import make_num_devis
@@ -159,6 +167,11 @@ def get_mail_template(event, mail_type):
 
 # ---------------------------------------------------------------------------------------------------------------------
     # Mails ne nécessitant pas de devis
+    elif mail_type == 'facture':
+        subject = f"Votre facture MySelfieBooth F{event.num_devis}"
+        template_name = "clients/mail_facture.html"
+        file_to_send.append('facture_file')
+
     elif mail_type == 'validation':
         # Mail de confirmation de réservation envoyé au client
         subject = "📸 Votre prestation est réservée : préparez-vous à vous éclater ! ✨"

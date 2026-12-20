@@ -4,14 +4,20 @@
 <section class="backend-card backend-confirmation">
     {% if mail %}
     <span class="backend-confirmation__icon backend-confirmation__icon--success"><i class="fas fa-check"></i></span>
-    <h1>E-mail envoyé</h1>
+    <h1>{% if facture_event %}Facture envoyée{% else %}E-mail envoyé{% endif %}</h1>
     <p>Le message a été accepté par IONOS pour le client. La réception finale n'est pas encore confirmée.</p>
     {% else %}
     <span class="backend-confirmation__icon backend-confirmation__icon--danger"><i class="fas fa-exclamation-triangle"></i></span>
     <h1>Échec de l'envoi</h1>
-    <p>Le message n'a pas pu être envoyé. Vérifiez la configuration puis réessayez.</p>
+    <p>{% if invoice_error %}{{ invoice_error }}{% else %}Le message n'a pas pu être envoyé. Vérifiez la configuration puis réessayez.{% endif %}</p>
     {% endif %}
-    <div class="backend-actions"><a class="backend-button backend-button--primary" href="{% url 'lst_devis' %}">Retour à la liste des devis</a></div>
+    <div class="backend-actions">
+        {% if facture_event %}
+        <a class="backend-button backend-button--primary" href="{% url 'info_event' facture_event.id %}">Retour à la fiche événement</a>
+        {% else %}
+        <a class="backend-button backend-button--primary" href="{% url 'lst_devis' %}">Retour à la liste des devis</a>
+        {% endif %}
+    </div>
 </section>
 {% endblock content %}
 
