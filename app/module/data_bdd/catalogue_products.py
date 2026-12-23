@@ -27,6 +27,8 @@ def quote_product_lines(event):
     lines = getattr(event, "quote_product_lines", None)
     if lines is None:
         return {}
+    if "quote_product_lines" in getattr(event, "_prefetched_objects_cache", {}):
+        return {line.product.code: line for line in lines.all()}
     return {line.product.code: line for line in lines.select_related("product")}
 
 

@@ -206,7 +206,7 @@ def process_validation_event(event, form):
                 reserved = QuoteProductLine.objects.filter(
                     product=booth, manual_pricing=True, event__signer_at__isnull=False,
                     event__event_details__date_evenement=event.event_details.date_evenement,
-                ).exclude(event=event).count()
+                ).exclude(event=event).exclude(event__status="Refused").count()
                 if booth.equipment_capacity is None or reserved >= booth.equipment_capacity:
                     return False, [("Disponibilité", "Capacité Photobooth IA inconnue ou entièrement réservée à cette date.")]
                 if not process_event_update_bdd(event, form):

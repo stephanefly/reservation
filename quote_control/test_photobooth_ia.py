@@ -16,6 +16,7 @@ from app.tests.test_quote_capture import payload
 from app.views.backend_views import envoi_mail_devis, generate_facture_pdf, update_event
 from app.views.commercial_stats_views import commercial_report
 from app.views.frontend_views import confirmation, demande_devis
+from app.views.private_api import _event_to_dict
 from quote_control.catalog_forms import CatalogEntryForm
 from quote_control.models import CatalogEntry, QuoteProductLine
 from quote_control.public_pricing import get_public_catalogue
@@ -198,6 +199,11 @@ class PhotoboothIATests(TestCase):
         self.assertEqual(report["totals"]["requests"], 1)
         self.assertEqual(report["totals"]["signed_amount"], 0)
         self.assertEqual(report["missing_amounts"], 1)
+        row = next(item for item in report["insight_products"] if item["field"] == AI_BOOTH_CODE)
+        self.assertEqual(row["requests"], 1)
+        exported = _event_to_dict(Event.objects.get())
+        self.assertIn("Photobooth IA", exported["prestations"])
+        self.assertIsNone(exported["prix_proposed"])
 
     def test_catalogue_and_legacy_line_keep_their_ids_and_amount(self):
         self.start(products="Photobooth")

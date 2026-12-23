@@ -6,7 +6,10 @@
         {% if event.event_product.voguebooth %}<span class="team-tag team-tag--product">VogueBooth</span>{% endif %}
         {% if event.event_product.ipadbooth %}<span class="team-tag team-tag--product">iPadBooth</span>{% endif %}
         {% if event.event_product.airbooth %}<span class="team-tag team-tag--product">AirBooth</span>{% endif %}
-    {% else %}
+    {% elif not event.quote_product_lines.all %}
         <span class="team-muted">Aucune prestation renseignée</span>
     {% endif %}
+    {% for line in event.quote_product_lines.all %}
+        <span class="team-tag team-tag--product">{{ line.label }}{% if line.quantity > 1 %} × {{ line.quantity }}{% endif %}</span>
+    {% endfor %}
 </div>

@@ -14,6 +14,8 @@ Le produit `photobooth-ia` appartient au catalogue des prestations. Le formulair
 
 Les variantes et prix existants des magnets, magnets simples et porte-clés sont réutilisés. Le choix de leur source photo est conservé sur le dossier et dans les PDF. Le catalogue active séparément chaque compatibilité IA. La capacité retenue est un stock global par date. L’affectation par borne et par créneau reste à définir.
 
+Les listes d’événements de l’API privée exposent la prestation IA et le libellé de la source photo. Le prix proposé ou validé est `null` lorsqu’il manque dans un dossier IA. Le tableau commercial présente aussi un filtre Photobooth IA et compte chaque dossier une seule fois dans ses totaux.
+
 ## Vérification avant mise en production
 
 1. Relever le commit exécuté sur PythonAnywhere. Depuis son environnement virtuel, lancer `python scripts/backup_mysql.py --retain-days 0` et vérifier l’archive avec `python scripts/backup_mysql.py --verify CHEMIN_ARCHIVE`. Copier l’archive et son fichier de contrôle vers le stockage privé prévu, puis tester la restauration sur une base distincte. [Procédure de sauvegarde et de restauration](sauvegarde-mysql-pythonanywhere.md)

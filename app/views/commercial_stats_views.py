@@ -2,6 +2,7 @@
 from statistics import mean
 
 from django.contrib.admin.views.decorators import staff_member_required
+from django.db.models import Exists, OuterRef
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -17,6 +18,7 @@ from app.module.lib_graph.commercial_insights import (
 )
 from app.module.lib_graph.commercial_pipeline import prepare_quote_graphs
 from app.views.private_api_data import filter_dates
+from quote_control.models import QuoteProductLine
 
 
 RELANCE_STATUS = {
@@ -70,6 +72,9 @@ def summarise(events, processed_ids):
 
 def commercial_report(request):
     queryset = Event.objects.select_related("client", "event_details", "event_acompte", "event_product")
+    queryset = queryset.annotate(has_ai_booth=Exists(QuoteProductLine.objects.filter(
+        event=OuterRef("pk"), product__code=AI_BOOTH_CODE, manual_pricing=True,
+    )))
     queryset = filter_dates(request, queryset, "created_at", with_time=True)
     segment = request.GET.get("segment", "all")
     if segment not in ("all", "individual", "business"):
@@ -78,9 +83,7 @@ def commercial_report(request):
         queryset = queryset.filter(client__raison_sociale=(segment == "business"))
     product = request.GET.get("product", "")
     if product == AI_BOOTH_CODE:
-        queryset = queryset.filter(
-            quote_product_lines__product__code=AI_BOOTH_CODE, quote_product_lines__manual_pricing=True,
-        )
+        queryset = queryset.filter(has_ai_booth=True)
     elif product:
         raise ValueError("Choisissez une prestation valide.")
     events = list(queryset.order_by("id"))

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from app.module.data_bdd.catalogue_products import manual_quote_line
 
 
 PLANNED_PRODUCT_FIELDS = (
@@ -38,6 +39,8 @@ def get_team_planning_values(event):
     product = getattr(event, 'event_product', None)
 
     item_count = sum(bool(getattr(product, field, False)) for field in PLANNED_PRODUCT_FIELDS)
+    ai_line = manual_quote_line(event)
+    item_count += bool(ai_line)
     item_count += sum(bool(getattr(option, field, False)) for field in PLANNED_OPTION_FIELDS)
     extra_minutes = 30 * item_count
 
@@ -51,7 +54,7 @@ def get_team_planning_values(event):
             pass
 
     team_duration = None
-    if duree is not None:
+    if duree is not None and (duree or not ai_line):
         total_minutes = int(duree * 60) + extra_minutes
         team_duration = f'{total_minutes // 60}h'
         if total_minutes % 60:

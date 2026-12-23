@@ -20,7 +20,7 @@ def tableau_de_bord(request):
     ).filter(
         signer_at__isnull=False,
         event_details__date_evenement__range=[today_minus_6h, end_week_date]
-    ).order_by('event_details__date_evenement')
+    ).prefetch_related('quote_product_lines__product').order_by('event_details__date_evenement')
 
 
     for event in lst_event_prio:
