@@ -1768,8 +1768,12 @@ document.addEventListener("DOMContentLoaded", function () {
             if (previous && !compatible.includes(previous) && !select.disabled) {
                 select.dataset.reassign = "yes";
             }
-            select.value = compatible.includes(previous) ? previous
-                : compatible.length === 1 && !previous && !select.dataset.reassign ? compatible[0] : "";
+            select.value = "";
+            if (!select.disabled && compatible.includes(previous)) {
+                select.value = previous;
+            } else if (!select.disabled && compatible.length === 1 && !previous && !select.dataset.reassign) {
+                select.value = compatible[0];
+            }
             if (select.disabled || select.value) delete select.dataset.reassign;
         });
     }

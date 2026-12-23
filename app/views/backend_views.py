@@ -311,6 +311,8 @@ def envoi_mail_devis(request, event_id):
 
 def view_test_mail_devis(request, event_id):
     event = get_object_or_404(Event, pk=event_id)
+    if manual_quote_line(event):
+        return HttpResponseBadRequest("Utilisez les actions d’envoi et de relance du dossier Photobooth IA.")
     test_mail_devis(event)
     return redirect('info_event', id=event.id)
 
@@ -319,7 +321,7 @@ def rappel_devis_client(request, event_id):
     if not send_mail_event(event, 'rappel_devis'):
         return HttpResponseBadRequest("Le devis doit être validé et envoyé avant la relance.")
     event.status = 'First Rappel'
-    event.save()
+    event.save(update_fields=['status'])
     event.client.nb_relance_devis += 1
     event.client.save()
     return redirect('info_event', id=event.id)
@@ -329,7 +331,7 @@ def last_rappel_devis_client(request, event_id):
     if not send_mail_event(event, 'last_rappel_devis'):
         return HttpResponseBadRequest("Le devis doit être validé et envoyé avant la relance.")
     event.status = 'Last Rappel'
-    event.save()
+    event.save(update_fields=['status'])
     event.client.nb_relance_devis += 1
     event.client.save()
     return redirect('info_event', id=event.id)
@@ -339,7 +341,7 @@ def prolongation_devis_client(request, event_id):
     if not send_mail_event(event, 'prolongation_devis'):
         return HttpResponseBadRequest("Le devis doit être validé et envoyé avant la relance.")
     event.status = 'Prolongation'
-    event.save()
+    event.save(update_fields=['status'])
     event.client.nb_relance_devis += 1
     event.client.save()
     return redirect('info_event', id=event.id)
@@ -349,7 +351,7 @@ def phonebooth_offert_devis_client(request, event_id):
     if not send_mail_event(event, 'phonebooth_offert_devis'):
         return HttpResponseBadRequest("Validez la nouvelle offre et envoyez le devis mis à jour.")
     event.status = 'Phonebooth Offert'
-    event.save()
+    event.save(update_fields=['status'])
     event.client.nb_relance_devis += 1
     event.client.save()
     return redirect('info_event', id=event.id)
@@ -359,7 +361,7 @@ def last_chance_devis_client(request, event_id):
     if not send_mail_event(event, 'last_chance_devis'):
         return HttpResponseBadRequest("Validez la nouvelle offre et envoyez le devis mis à jour.")
     event.status = 'Last Chance'
-    event.save()
+    event.save(update_fields=['status'])
     event.client.nb_relance_devis += 1
     event.client.save()
     return redirect('info_event', id=event.id)
