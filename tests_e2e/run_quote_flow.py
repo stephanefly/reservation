@@ -21,17 +21,22 @@ MESSAGES = []
 ADMIN_MESSAGES = []
 
 
-def load_event():
-    # Playwright utilise une boucle asyncio : lire Django dans un autre thread.
-    def query():
-        from app.models import Event
+def query_database(query):
+    # Playwright utilise une boucle asyncio : exécuter l'ORM dans un autre thread.
+    def run():
         from django.db import connections
         try:
-            return Event.objects.select_related("event_option").get()
+            return query()
         finally:
             connections.close_all()
     with ThreadPoolExecutor(max_workers=1) as executor:
-        return executor.submit(query).result()
+        return executor.submit(run).result()
+
+
+def load_event():
+    from app.models import Event
+
+    return query_database(lambda: Event.objects.select_related("event_option").get())
 
 
 class CapturedSMTP:
@@ -296,10 +301,56 @@ def run_browser(base_url):
             close_old_connections()
             option = load_event().event_option
             assert option.panneaux_xxl == 0 and option.panneaux_remise == 0
+
+            from app.models import Event
+            from quote_control.models import CatalogEntry
+
+            ai_url = base_url + "/?prestations=photobooth-ia,inconnue"
+            ai_card = page.locator('.selectable-image[data-value="photobooth-ia"]')
+            assert page.goto(ai_url).ok
+            assert ai_card.count() == 0
+            query_database(lambda: CatalogEntry.objects.filter(code="photobooth-ia").update(
+                active=True, public_enabled=True, photo_option_codes=["magnets"],
+            ))
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.goto(ai_url).ok
+            assert ai_card.get_attribute("aria-pressed") == "true"
+            assert page.locator("#selectedImages").input_value() == "photobooth-ia"
+            assert page.locator("#heureRange").is_disabled()
+            page.locator('.selectable-image[data-value="Photobooth"]').click()
+            page.locator("#nextStep").click()
+            page.locator('[data-target="MagnetsRange"][data-value="100"]').click()
+            source = page.locator('[name="photo_source_magnets"]')
+            assert source.is_visible()
+            page.locator("#nextStep").click()
+            assert "fournit les photos" in page.locator("#formMessage").inner_text()
+            source.select_option("photobooth-ia")
+            page.locator("#nextStep").click()
+            page.locator("#nextStep").click()
+            for name, value in fields.items():
+                page.locator("#id_" + name).fill(value)
+            page.locator("#submitStep").click()
+            page.locator("#btn-confirm").wait_for()
+            assert "Photos : Photobooth IA" in page.locator("body").inner_text()
+            before_mail, before_alert = len(MESSAGES), len(ADMIN_MESSAGES)
+            page.locator("#btn-confirm").click()
+            page.wait_for_url("**/remerciement/")
+            assert len(MESSAGES) == before_mail + 1
+            assert len(ADMIN_MESSAGES) == before_alert + 1
+            acknowledgement = BytesParser(policy=policy.default).parsebytes(MESSAGES[-1])
+            assert not list(acknowledgement.iter_attachments())
+            assert "demande de devis" in acknowledgement["Subject"]
+            close_old_connections()
+            ai_event = query_database(lambda: Event.objects.exclude(pk=event.pk).get())
+            assert ai_event.prix_proposed is None
+            assert query_database(lambda: ai_event.quote_product_lines.get(product__code="photobooth-ia").amount) is None
             assert not errors, errors
-            return {"mails_captures": len(MESSAGES), "alertes_internes": len(ADMIN_MESSAGES), "bornes_acompte": [599, 600, 999, 1000]}
+            return {"mails_captures": len(MESSAGES), "alertes_internes": len(ADMIN_MESSAGES), "bornes_acompte": [599, 600, 999, 1000], "photobooth_ia": "demande mixte sur mobile, tarif absent"}
         except Exception:
-            page.screenshot(path=str(RESULTS / "echec.png"))
+            try:
+                page.screenshot(path=str(RESULTS / "echec.png"), timeout=3000)
+            except Exception:
+                pass
             raise
         finally:
             browser.close()

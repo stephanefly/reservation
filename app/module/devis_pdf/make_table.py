@@ -1,4 +1,4 @@
-from app.module.data_bdd.catalogue_products import XXL_CODE, quote_product_lines
+from app.module.data_bdd.catalogue_products import PHOTO_OPTIONS, XXL_CODE, manual_quote_line, quote_product_lines
 from app.module.data_bdd.price import DEPARTEMENT_INCLUS, DEPARTEMENT_PLUS
 
 
@@ -23,6 +23,9 @@ def make_tableau(event):
 
     product_lines = quote_product_lines(event)
     for line in product_lines.values():
+        if line.amount is None:
+            data_tableau_devis.append([line.label, "Sur devis", str(line.quantity), "", "À renseigner"])
+            continue
         total_brut_devis += ajouter_ligne_option(
             data_tableau_devis, line.label, line.amount, line.quantity, line.discount,
         )
@@ -124,6 +127,7 @@ def prix_ligne_option(event, data_tableau_devis, product_lines=None):
     total = 0
     product_lines = product_lines or {}
     option = event.event_option
+    manual = manual_quote_line(event, product_lines)
     options_fixes = (
         ("MurFloral", "Mur Floral / Backdrop"),
         ("Phonebooth", "PhoneBooth"),
@@ -151,31 +155,18 @@ def prix_ligne_option(event, data_tableau_devis, product_lines=None):
             option.panneaux_xxl, option.panneaux_remise,
         )
 
-    if event.event_option.magnets:
+    for code, label in PHOTO_OPTIONS.items():
+        quantity = getattr(option, code)
+        if not quantity:
+            continue
+        if manual and code in manual.photo_sources:
+            label = f"{label}\nPhotos : {manual.photo_sources[code]['label']}"
         total += ajouter_ligne_option(
             data_tableau_devis=data_tableau_devis,
-            description="Magnets photos",
-            prix_total=event.event_option.prix_base_magnets(event.event_option.magnets),
-            quantite=event.event_option.magnets,
-            reduction=event.event_option.magnets_reduc_prix
-        )
-
-    if event.event_option.PorteCles:
-        total += ajouter_ligne_option(
-            data_tableau_devis=data_tableau_devis,
-            description="Porte-clés",
-            prix_total=event.event_option.prix_base_PorteCles(event.event_option.PorteCles),
-            quantite=event.event_option.PorteCles,
-            reduction=event.event_option.PorteCles_reduc_prix
-        )
-
-    if event.event_option.MagnetsSimple:
-        total += ajouter_ligne_option(
-            data_tableau_devis=data_tableau_devis,
-            description="Magnets simples",
-            prix_total=event.event_option.prix_base_MagnetsSimple(event.event_option.MagnetsSimple),
-            quantite=event.event_option.MagnetsSimple,
-            reduction=event.event_option.MagnetsSimple_reduc_prix
+            description=label,
+            prix_total=getattr(option, f"prix_base_{code}")(quantity),
+            quantite=quantity,
+            reduction=getattr(option, f"{code}_reduc_prix"),
         )
 
     return data_tableau_devis, total

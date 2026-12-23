@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from app.models import Event
+from app.module.data_bdd.catalogue_products import PHOTO_OPTIONS, manual_quote_line
 
 PARIS_TIME_ZONE = ZoneInfo("Europe/Paris")
 CONFIRMED_STATUS_LIST = ["Acompte OK", "Presta FINI", "Post Presta", "Sent Media"]
@@ -115,7 +116,7 @@ def _base_event_queryset():
 
 
 def _event_queryset_with_team():
-    return _base_event_queryset().prefetch_related("event_team_members")
+    return _base_event_queryset().prefetch_related("event_team_members", "quote_product_lines__product")
 
 
 def _get_limit_and_days(request):
@@ -140,6 +141,16 @@ def _event_to_dict(event):
     acompte = event.event_acompte
     template = event.event_template
     post_presta = event.event_post_presta
+    products = _selected_products(event.event_product)
+    options = _selected_options(event.event_option)
+    ai_line = manual_quote_line(event)
+    if ai_line:
+        products = ", ".join(filter(None, (products, ai_line.label)))
+        sources = (
+            f"{PHOTO_OPTIONS[code]} · Photos : {source['label']}"
+            for code, source in ai_line.photo_sources.items() if code in PHOTO_OPTIONS
+        )
+        options = ", ".join(filter(None, (options, *sources)))
 
     return {
         "id": event.id,
@@ -153,11 +164,11 @@ def _event_to_dict(event):
         "code_postal": details.code_postal_evenement if details else None,
         "commentaire_interne": _safe_text(details.comment if details else ""),
         "commentaire_client": _safe_text(details.comment_client if details else ""),
-        "prestations": _selected_products(event.event_product),
-        "options": _selected_options(event.event_option),
+        "prestations": products,
+        "options": options,
         "prix_brut": _safe_int(event.prix_brut),
-        "prix_proposed": _safe_int(event.prix_proposed),
-        "prix_valided": _safe_int(event.prix_valided),
+        "prix_proposed": event.prix_proposed if ai_line else _safe_int(event.prix_proposed),
+        "prix_valided": event.prix_valided if ai_line else _safe_int(event.prix_valided),
         "acompte": _safe_int(acompte.montant_acompte if acompte else 0),
         "reste_a_payer": _safe_int(acompte.montant_restant if acompte else 0),
         "mode_paiement_acompte": _safe_text(acompte.mode_payement if acompte else ""),

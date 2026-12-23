@@ -598,8 +598,14 @@
                             <div class="summary-item full important">
                                 <span class="summary-label">Produits</span>
                                 <div class="tag-list" data-format-list>
-                                    {{ form_data.selectedImages }}
-                                    {% for line in product_lines %}, {{ line.label }}{% endfor %}
+                                    {% if ai_booth_line %}
+                                        {{ selected_legacy_booths }}{% if selected_legacy_booths %}, {% endif %}
+                                        {{ ai_booth_line.label }} · Sur devis
+                                        {% for line in product_lines %}{% if line != ai_booth_line %}, {{ line.label }}{% endif %}{% endfor %}
+                                    {% else %}
+                                        {{ form_data.selectedImages }}
+                                        {% for line in product_lines %}, {{ line.label }}{% endfor %}
+                                    {% endif %}
                                     {% if form_data.avec_panneaux %}
                                         , Panneau XXL × {{ form_data.panneaux_xxl }} — {{ form_data.panneaux_forfait }} €
                                     {% endif %}
@@ -629,6 +635,7 @@
         {% if option_labels %}
             , {{ option_labels }}
         {% endif %}
+        {% for label, source in photo_option_details %}<br>{{ label }} · Photos : {{ source }}{% endfor %}
     </div>
 
     <input type="hidden" name="livraison" value="{{ form_data.livraison }}">

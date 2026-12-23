@@ -1147,6 +1147,17 @@
         </div>
 
         <div class="options-grid">
+{% if ai_booth %}
+            <article class="option-card">
+                {% if ai_booth.image_url %}<img src="{{ ai_booth.image_url }}" alt="" loading="lazy">{% endif %}
+                <div class="option-card-body">
+                    <h3>{{ ai_booth.name }}</h3>
+                    <p>{{ ai_booth.description }}</p>
+                    <p>Sur devis</p>
+                    <a href="{% url 'demande_devis' %}?prestations={{ ai_booth.code }}" class="tarifs-button tarifs-button-primary">Demander un devis</a>
+                </div>
+            </article>
+{% endif %}
 {% for option in public_options %}
             <article class="option-card">
                 {% if option.image_url %}

@@ -1,5 +1,5 @@
 from app.module.data_bdd.catalogue_products import (
-    GENERAL_PRODUCT_CODES, selected_catalogue_products, sync_quote_product_lines,
+    AI_BOOTH_CODE, GENERAL_PRODUCT_CODES, selected_catalogue_products, sync_quote_product_lines,
 )
 from app.module.data_bdd.event_pricing import OPTION_NAMES
 from app.module.data_bdd.panneau_xxl import appliquer_panneaux
@@ -148,6 +148,24 @@ def initialize_event(post_data, existing=None):
         codes = selected_catalogue_products(event_option)
         if codes or existing is not None:
             sync_quote_product_lines(event, codes, public=True)
+        if AI_BOOTH_CODE in product_data:
+            from quote_control.models import CatalogEntry, QuoteProductLine
+
+            booth = CatalogEntry.objects.select_for_update().filter(
+                code=AI_BOOTH_CODE, kind="product", active=True, public_enabled=True,
+            ).first()
+            if booth is None:
+                raise ValueError("Le Photobooth IA n’est plus disponible.")
+            line, _ = QuoteProductLine.objects.get_or_create(
+                event=event, product=booth,
+                defaults={"label": booth.name, "manual_pricing": True},
+            )
+            if not line.manual_pricing:
+                raise ValueError("La ligne historique du dossier doit être vérifiée.")
+            line.photo_sources = post_data.get("photo_sources", {})
+            line.save(update_fields=["photo_sources"])
+        elif existing is not None:
+            event.quote_product_lines.filter(product__code=AI_BOOTH_CODE, manual_pricing=True).delete()
 
         return event
 

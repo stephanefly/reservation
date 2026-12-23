@@ -11,9 +11,36 @@ import requests
 from datetime import datetime
 from app.module.mail.complete_mail import complete_mail
 from django.conf import settings
+from django.db import transaction
+from app.module.data_bdd.catalogue_products import manual_quote_line
+from quote_control.manual_quote import QUOTE_MAILS, check_manual_invoice, may_send_quote, quote_snapshot
 
 
-def send_mail_event(event, mail_type):
+def send_mail_event(event, mail_type, *, manual=False):
+    if mail_type not in QUOTE_MAILS or not manual_quote_line(event):
+        return _send_mail_event(event, mail_type)
+    from app.models import Event
+
+    with transaction.atomic():
+        event = Event.objects.select_for_update().get(pk=event.pk)
+        line = manual_quote_line(event)
+        if line is None or not may_send_quote(event, line, mail_type, manual=manual):
+            return False
+        # Conserver le suivi SMTP même quand la remise échoue.
+        try:
+            sent = _send_mail_event(event, mail_type)
+        except (ValueError, smtplib.SMTPException, OSError):
+            return False
+        if sent and mail_type == "devis":
+            line.sent_quote = quote_snapshot(event, line)
+            line.save(update_fields=["sent_quote"])
+            if event.signer_at is None:
+                event.status = "Sended"
+                event.save(update_fields=["status"])
+        return sent
+
+
+def _send_mail_event(event, mail_type):
     from app.module.mail.delivery import begin_delivery, finish, submit
 
     delivery = begin_delivery(event, mail_type)
@@ -68,6 +95,7 @@ def complete_mail_with_file_to_send(event, file_to_send):
     if 'facture_file' in file_to_send:
         from app.module.devis_pdf.generate_pdf import generate_pdf_facture
 
+        check_manual_invoice(event)
         buffer = generate_pdf_facture(event, check_validated_total=True)
         part = MIMEApplication(buffer.getvalue(), _subtype='pdf')
         part.add_header('Content-Disposition', 'attachment', filename=f'Facture-F{event.num_devis}.pdf')
@@ -192,6 +220,10 @@ def get_mail_template(event, mail_type):
         subject = f"Votre facture MySelfieBooth F{event.num_devis}"
         template_name = "clients/mail_facture.html"
         file_to_send.append('facture_file')
+
+    elif mail_type == 'demande_recue':
+        subject = "Votre demande de devis MySelfieBooth a bien été reçue"
+        template_name = "devis/demande_recue.html"
 
     elif mail_type == 'validation':
         # Mail de confirmation de réservation envoyé au client

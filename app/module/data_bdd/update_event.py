@@ -3,13 +3,17 @@ from app.module.devis_pdf.make_table import calcul_prix_distance
 from app.module.espace_client.data_client import generate_code_espace_client
 from app.module.cloud.rennaming import normalize_name
 from app.module.external_sync import queue_pcloud_rename
-from app.module.data_bdd.catalogue_products import selected_catalogue_products, sync_quote_product_lines
+from app.module.data_bdd.catalogue_products import (
+    AI_BOOTH_CODE, PHOTO_OPTIONS, manual_quote_line, photo_sources,
+    selected_catalogue_products, sync_quote_product_lines,
+)
 from app.module.data_bdd.event_pricing import calculate_event_options_and_products, parse_int, update_event_option
 from app.models import EventTemplate, EventAcompte
 from app.module.mail.send_mail_event import send_mail_event
 from django.db import transaction
 from django.utils.timezone import now
 from app.module.notion.notion_service import create_notion_card
+from quote_control.manual_quote import may_confirm_booking, quote_snapshot
 
 def update_data(event, request, previous_products):
 
@@ -77,6 +81,24 @@ def update_data(event, request, previous_products):
     new_products = selected_catalogue_products(event_option) - previous_products
     if previous_products or new_products:
         sync_quote_product_lines(event, new_products)
+    manual = manual_quote_line(event)
+    if manual:
+        selected = {
+            code for code, field in (("Photobooth", "photobooth"), ("Miroirbooth", "miroirbooth"))
+            if getattr(event_product, field)
+        }
+        sources = photo_sources(
+            manual.product, selected, {code: getattr(event_option, code) for code in PHOTO_OPTIONS},
+            request.POST, existing=manual.photo_sources,
+        )
+        raw = request.POST.get("ai_amount", "").strip()
+        if raw and (not raw.isascii() or not raw.isdigit() or len(raw) > 6 or int(raw) > 100000):
+            raise ValueError("Saisissez un tarif Photobooth IA entier entre 0 et 100 000 €.")
+        if event.signer_at and manual.amount != (int(raw) if raw else None):
+            raise ValueError("Le prix Photobooth IA du devis signé est verrouillé.")
+        manual.amount = int(raw) if raw else None
+        manual.photo_sources = sources
+        manual.save(update_fields=["amount", "photo_sources"])
     total_option = calculate_event_options_and_products(event)
 
     # Mise à jour de la tarification
@@ -86,10 +108,20 @@ def update_data(event, request, previous_products):
 
     int_prix_livraison, str_prix_livraison = calcul_prix_distance(event)
 
-    event.prix_proposed = event.prix_brut - event.reduc_product - event.reduc_all + total_option + int_prix_livraison
+    event.prix_proposed = None if total_option is None else (
+        event.prix_brut - event.reduc_product - event.reduc_all + total_option + int_prix_livraison
+    )
 
-    if event.status == 'Initied':
+    if event.status == 'Initied' and event.prix_proposed is not None:
         event.status = 'Calculed'
+    if manual and manual.approved_quote:
+        event_details.refresh_from_db()
+    if manual and manual.approved_quote and quote_snapshot(event, manual) != manual.approved_quote:
+        if event.signer_at:
+            raise ValueError("Cette modification changerait le devis signé.")
+        manual.approved_quote = manual.sent_quote = None
+        manual.save(update_fields=["approved_quote", "sent_quote"])
+        event.status = "Calculed" if event.prix_proposed is not None else "Initied"
     event.save()
 
     return event
@@ -160,6 +192,27 @@ def process_validation_event(event, form):
         failing_steps : liste de tuples (step_name, error_message)
     """
 
+    booking_recorded = False
+    if manual_quote_line(event):
+        from app.models import Event
+        from quote_control.models import CatalogEntry, QuoteProductLine
+
+        with transaction.atomic():
+            event = Event.objects.select_for_update().get(pk=event.pk)
+            if not may_confirm_booking(event):
+                return False, [("Validation", "Validez et envoyez manuellement le devis à jour avant la réservation.")]
+            if not event.signer_at:
+                booth = CatalogEntry.objects.select_for_update().get(code=AI_BOOTH_CODE)
+                reserved = QuoteProductLine.objects.filter(
+                    product=booth, manual_pricing=True, event__signer_at__isnull=False,
+                    event__event_details__date_evenement=event.event_details.date_evenement,
+                ).exclude(event=event).exclude(event__status="Refused").count()
+                if booth.equipment_capacity is None or reserved >= booth.equipment_capacity:
+                    return False, [("Disponibilité", "Capacité Photobooth IA inconnue ou entièrement réservée à cette date.")]
+                if not process_event_update_bdd(event, form):
+                    return False, [("Validation", "La réservation Photobooth IA n'a pas été enregistrée.")]
+                booking_recorded = True
+
     steps = [
         ("MAJ Event BDD",                     lambda: process_event_update_bdd(event, form)),
         ("Envoyer mail confirmation",         lambda: send_mail_event(event, 'validation')),
@@ -170,7 +223,9 @@ def process_validation_event(event, form):
         ("Création du dossier MONTAGE",       lambda: create_pcloud_event_folder(event, montage=True)),
     ]
 
-    if event.signer_at:
+    if booking_recorded:
+        steps = [(name, fn) for name, fn in steps if name != "MAJ Event BDD"]
+    elif event.signer_at:
         steps = [
             (name, fn) for name, fn in steps
             if name not in {"Envoyer mail confirmation"}

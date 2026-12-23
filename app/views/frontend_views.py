@@ -17,7 +17,10 @@ from datetime import timedelta, datetime
 
 from ..models import Event
 from ..module.data_bdd.post_form import initialize_event, get_confirmation_data, selection_codes
-from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES, PROMOTED_PRODUCT_CODES, XXL_CODE, quote_product_lines
+from app.module.data_bdd.catalogue_products import (
+    AI_BOOTH_CODE, GENERAL_PRODUCT_CODES, PHOTO_OPTIONS, PROMOTED_PRODUCT_CODES,
+    XXL_CODE, photo_sources, public_ai_booth, quote_product_lines,
+)
 from quote_control.models import CatalogEntry
 from app.module.data_bdd.event_pricing import OPTION_NAMES
 from quote_control.service import process_instant_quote
@@ -49,7 +52,10 @@ def _validate_quote_fields(post):
         raise ValueError('Adresse e-mail, date ou quantité invalide.') from None
     if date_event < timezone.localdate() or date_event > timezone.localdate() + timedelta(days=730):
         raise ValueError("La date de l'événement est hors de la période autorisée.")
-    if duration not in range(3, 8) or any(q < 0 or q > 10000 for q in quantities):
+    products = selection_codes(post.get('selectedImages'))
+    ai_selected = AI_BOOTH_CODE in products
+    valid_durations = (0,) if products == {AI_BOOTH_CODE} else range(3, 8)
+    if duration not in valid_durations or any(q < 0 or q > 10000 for q in quantities):
         raise ValueError('Durée ou quantité invalide.')
     if not (str(post.get('numero_telephone') or '').isdigit() and
             len(post['numero_telephone']) == 10 and post['numero_telephone'].startswith('0')):
@@ -57,7 +63,9 @@ def _validate_quote_fields(post):
     if not (str(post.get('code_postal_evenement') or '').isdigit() and len(post['code_postal_evenement']) == 5):
         raise ValueError('Code postal invalide.')
     allowed = {'Photobooth', 'Miroirbooth', '360Booth', 'Voguebooth', 'Ipadbooth', '360Airbooth'}
-    products = selection_codes(post.get('selectedImages'))
+    booth = public_ai_booth() if ai_selected else None
+    if booth:
+        allowed.add(AI_BOOTH_CODE)
     if not products <= allowed:
         raise ValueError('Sélectionnez une prestation valide.')
     if 'selectedOption' not in post:
@@ -68,6 +76,17 @@ def _validate_quote_fields(post):
         raise ValueError('Sélection de produits invalide.')
     if not options <= set(OPTION_NAMES):
         raise ValueError('Sélection des options invalide : veuillez reprendre le formulaire.')
+    if booth:
+        linked_options = {
+            "MurFloral": {"Photobooth", "Miroirbooth"},
+            "Fond360": {"360Booth", "360Airbooth"},
+            "PhotographeVoguebooth": {"Voguebooth"},
+            "ImpressionVoguebooth": {"Voguebooth"},
+            "DecorVoguebooth": {"Voguebooth"},
+        }
+        if any(code in options and not products.intersection(compatible)
+               for code, compatible in linked_options.items()):
+            raise ValueError('Une option sélectionnée nécessite une animation compatible.')
     if not products:
         if options.difference(GENERAL_PRODUCT_CODES) or any(quantities):
             raise ValueError('Les options liées nécessitent une animation compatible.')
@@ -75,6 +94,7 @@ def _validate_quote_fields(post):
             raise ValueError('Sélectionnez au moins une prestation.')
     if post.get('type') == 'entreprise' and not str(post.get('raison_sociale') or '').strip():
         raise ValueError('Veuillez renseigner votre société.')
+    return photo_sources(booth, products, dict(zip(PHOTO_OPTIONS, quantities)), post) if booth else {}
 
 
 def demande_devis(request):
@@ -91,8 +111,9 @@ def demande_devis(request):
             form_data["avec_panneaux"] = "on" if quantite else ""
             form_data["panneaux_xxl"] = str(quantite)
             form_data["panneaux_forfait"] = TARIFS_PANNEAUX.get(quantite, 0)
-            _validate_quote_fields(form_data)
+            sources = _validate_quote_fields(form_data)
             data = get_confirmation_data(SimpleNamespace(POST=form_data))
+            data["photo_sources"] = sources
             data['panneaux_xxl'] = quantite
             previous_id = request.session.get('draft_event_id')
             draft = Event.objects.filter(pk=previous_id, status='Initied',
@@ -114,6 +135,14 @@ def demande_devis(request):
             'form_data': form_data,
             'product_lines': [line for code, line in lines.items() if code != XXL_CODE],
             'option_labels': data['options'],
+            'photo_sources': sources.values(),
+            'photo_option_details': [
+                (PHOTO_OPTIONS[code], source["label"]) for code, source in sources.items()
+            ],
+            'selected_legacy_booths': ", ".join(sorted(
+                selection_codes(form_data['selectedImages']) - {AI_BOOTH_CODE}
+            )),
+            'ai_booth_line': lines.get(AI_BOOTH_CODE),
         })
 
     form_data = request.session.get('demande_devis_data', {})
@@ -132,6 +161,7 @@ def demande_devis(request):
     panel_quantity = int(form_data.get('panneaux_xxl') or 0)
     if panel_quantity and form_data.get("panneaux_forfait") is not None:
         panel_prices[panel_quantity] = form_data["panneaux_forfait"]
+    booth = public_ai_booth()
     return render(request, 'app/frontend/demande_devis.html', {
         'today_date': today_date_str,
         'date_dans_deux_ans': date_dans_deux_ans_str,
@@ -139,7 +169,9 @@ def demande_devis(request):
         'xxl_product': products.get(XXL_CODE),
         'quantites_panneaux': panel_prices.items(),
         'panneaux_choisis': panel_quantity or QUANTITE_PAR_DEFAUT,
-        'form': initial_data
+        'form': initial_data,
+        'ai_booth': booth,
+        'ai_photo_options': booth.photo_option_codes if booth else [],
     })
 
 def confirmation(request):
@@ -151,9 +183,10 @@ def confirmation(request):
         if not form_data:
             return HttpResponseBadRequest('Session expirée : veuillez recommencer le formulaire.')
         try:
-            _validate_quote_fields(form_data)
+            sources = _validate_quote_fields(form_data)
             panneaux = quantite_panneaux(form_data)
             post_data = get_confirmation_data(SimpleNamespace(POST=form_data))
+            post_data["photo_sources"] = sources
             post_data['panneaux_xxl'] = panneaux
         except (ValueError, TypeError, KeyError, ValidationError):
             return HttpResponseBadRequest('Demande invalide : veuillez reprendre le formulaire.')
@@ -176,6 +209,8 @@ def confirmation(request):
                 event.history_status = 'Formulaire : demande confirmée'
                 event.save(update_fields=['event_token', 'history_status'])
                 transaction.on_commit(lambda: notify_confirmed_quote(event), robust=True)
+                if AI_BOOTH_CODE in selection_codes(post_data['product']):
+                    transaction.on_commit(lambda: send_mail_event(event, "demande_recue"), robust=True)
         except ValueError as error:
             return HttpResponseBadRequest(str(error))
 

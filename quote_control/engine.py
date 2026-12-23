@@ -1,6 +1,6 @@
 """Décision et calcul de devis : aucune écriture DB ni envoi de mail ici."""
 
-from app.module.data_bdd.catalogue_products import quote_product_lines
+from app.module.data_bdd.catalogue_products import manual_quote_line, quote_product_lines
 from app.module.data_bdd.event_pricing import calculate_option_total, OPTION_NAMES
 from django.db import DatabaseError
 from app.module.data_bdd.price import PRIX_PRODUITS
@@ -92,9 +92,11 @@ def analyse_quote(event, config, preview=False):
         return {"eligible": False, "reason": "Code postal à vérifier manuellement"}
 
     try:
+        product_lines = quote_product_lines(event)
+        if manual_quote_line(event, product_lines):
+            return {"eligible": False, "reason": "Photobooth IA : devis manuel obligatoire"}
         product_list = sum(PRIX_PRODUITS[key + "3h" if duration == 3
             and key + "3h" in PRIX_PRODUITS else key] for key in selection)
-        product_lines = quote_product_lines(event)
         total_options = calculate_option_total(event.event_option, product_lines)
         delivery, _ = calcul_prix_distance(event)
     except (ValueError, TypeError, KeyError, AttributeError):

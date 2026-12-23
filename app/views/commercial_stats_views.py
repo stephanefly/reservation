@@ -2,12 +2,14 @@
 from statistics import mean
 
 from django.contrib.admin.views.decorators import staff_member_required
+from django.db.models import Exists, OuterRef
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from app.models import EmailTracking, Event, EventRelance
+from app.module.data_bdd.catalogue_products import AI_BOOTH_CODE
 from app.module.lib_graph.commercial_alerts import (
     MAIL_ISSUE_STATES, MAIL_TOUCH_STATES, prepare_commercial_alerts,
 )
@@ -16,6 +18,7 @@ from app.module.lib_graph.commercial_insights import (
 )
 from app.module.lib_graph.commercial_pipeline import prepare_quote_graphs
 from app.views.private_api_data import filter_dates
+from quote_control.models import QuoteProductLine
 
 
 RELANCE_STATUS = {
@@ -69,12 +72,20 @@ def summarise(events, processed_ids):
 
 def commercial_report(request):
     queryset = Event.objects.select_related("client", "event_details", "event_acompte", "event_product")
+    queryset = queryset.annotate(has_ai_booth=Exists(QuoteProductLine.objects.filter(
+        event=OuterRef("pk"), product__code=AI_BOOTH_CODE, manual_pricing=True,
+    )))
     queryset = filter_dates(request, queryset, "created_at", with_time=True)
     segment = request.GET.get("segment", "all")
     if segment not in ("all", "individual", "business"):
         raise ValueError("Choisissez tous les clients, particuliers ou entreprises.")
     if segment != "all":
         queryset = queryset.filter(client__raison_sociale=(segment == "business"))
+    product = request.GET.get("product", "")
+    if product == AI_BOOTH_CODE:
+        queryset = queryset.filter(has_ai_booth=True)
+    elif product:
+        raise ValueError("Choisissez une prestation valide.")
     events = list(queryset.order_by("id"))
     # A subquery avoids a large IN parameter list with historical CRM data.
     tracked_statuses = {}
@@ -88,7 +99,7 @@ def commercial_report(request):
         .values_list("event_traced", "status_devis", "mail_type",
                      "delivery_status", "opened", "opening_tracked", "sent_at")
     ):
-        if delivery_status not in {"preparing", "error", "refused"}:
+        if mail_type != "demande_recue" and delivery_status not in {"preparing", "error", "refused"}:
             tracked_statuses.setdefault(event_id, set()).add(status)
         if not is_quote_tracking(mail_type, status):
             continue
@@ -176,6 +187,7 @@ def graph_commercial_stats(request):
     context = {"start_date": request.GET.get("start_date", ""),
                "end_date": request.GET.get("end_date", ""),
                "segment": request.GET.get("segment", "all"),
+               "product": request.GET.get("product", ""),
                "alert": request.GET.get("alert", "all")}
     try:
         context.update(commercial_report(request))

@@ -25,7 +25,10 @@ def parse_int(value, default=0):
 
 def calculate_option_total(event_option, product_lines=None):
     product_lines = product_lines or {}
-    total = sum(line.total for line in product_lines.values())
+    totals = [line.total for line in product_lines.values()]
+    if None in totals:
+        return None
+    total = sum(totals)
 
     for option_name in OPTION_NAMES:
         if option_name not in product_lines and getattr(event_option, option_name):

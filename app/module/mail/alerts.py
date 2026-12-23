@@ -10,7 +10,7 @@ from django.core.validators import validate_email
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from app.module.data_bdd.catalogue_products import quote_product_lines
+from app.module.data_bdd.catalogue_products import manual_quote_line, quote_product_lines
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +87,9 @@ def notify_confirmed_quote(event):
     catalogue_lines = quote_product_lines(event)
     for line in catalogue_lines.values():
         products.append(f"{line.label} × {line.quantity}" if line.quantity > 1 else line.label)
+    manual = manual_quote_line(event, catalogue_lines)
+    if manual and manual.amount is None:
+        products.append("Tarif à renseigner")
 
     option = event.event_option
     options = option.get_selected_options(excluded_codes=catalogue_lines) if option else ""

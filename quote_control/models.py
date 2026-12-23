@@ -54,6 +54,9 @@ class CatalogEntry(models.Model):
     active = models.BooleanField(default=True)
     public_enabled = models.BooleanField(default=False)
     image_url = models.CharField(max_length=500, blank=True)
+    photo_option_codes = models.JSONField(default=list, blank=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    equipment_capacity = models.PositiveSmallIntegerField(null=True, blank=True)
     auto_enabled = models.BooleanField(
         default=False, help_text="Autoriser en devis auto, seulement si le mode catalogue est active"
     )
@@ -79,12 +82,16 @@ class QuoteProductLine(models.Model):
     product = models.ForeignKey(CatalogEntry, on_delete=models.PROTECT)
     label = models.CharField(max_length=120)
     quantity = models.PositiveSmallIntegerField(default=1)
-    amount = models.PositiveIntegerField()
+    amount = models.PositiveIntegerField(null=True, blank=True)
     discount = models.PositiveIntegerField(default=0)
+    manual_pricing = models.BooleanField(default=False)
+    photo_sources = models.JSONField(default=dict, blank=True)
+    approved_quote = models.JSONField(null=True, blank=True)
+    sent_quote = models.JSONField(null=True, blank=True)
 
     @property
     def total(self):
-        return self.amount - self.discount
+        return None if self.amount is None else self.amount - self.discount
 
     class Meta:
         ordering = ["pk"]

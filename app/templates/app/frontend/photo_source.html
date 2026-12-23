@@ -1,0 +1,9 @@
+<label class="photo-source" hidden>
+    Prestation qui fournit les photos
+    <select name="photo_source_{{ code }}" disabled>
+        <option value="">Choisir une prestation</option>
+        <option value="Photobooth"{% if current == "Photobooth" %} selected{% endif %}>Photobooth</option>
+        <option value="Miroirbooth"{% if current == "Miroirbooth" %} selected{% endif %}>Miroirbooth</option>
+        <option value="photobooth-ia"{% if current == "photobooth-ia" %} selected{% endif %}>{{ ai_booth.name }}</option>
+    </select>
+</label>

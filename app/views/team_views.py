@@ -28,7 +28,7 @@ TEAM_EVENT_RELATIONS = (
 
 
 def _team_event_queryset():
-    return Event.objects.select_related(*TEAM_EVENT_RELATIONS)
+    return Event.objects.select_related(*TEAM_EVENT_RELATIONS).prefetch_related('quote_product_lines__product')
 
 def template_to_do(request):
     today_date = now().date()

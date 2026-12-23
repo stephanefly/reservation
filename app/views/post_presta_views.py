@@ -229,7 +229,7 @@ def post_presta(request):
             'client', 'event_details', 'event_product', 'event_option',
             'event_acompte', 'event_template', 'event_post_presta'
         )
-        .prefetch_related('event_team_members')
+        .prefetch_related('event_team_members', 'quote_product_lines')
         .order_by('event_details__date_evenement')
     )
     # Les compteurs concernent les dossiers effectivement affichés sur cette page.

@@ -4,6 +4,7 @@ No schema change, guessed loss reasons or automatic contact. Amounts of
 multi-product quotations are *associated* with each product, not allocated.
 """
 from django.utils import timezone
+from app.module.data_bdd.catalogue_products import AI_BOOTH_CODE
 from app.views.private_api import PARIS_TIME_ZONE
 
 
@@ -14,6 +15,7 @@ PRODUCTS = (
     ("voguebooth", "Voguebooth"),
     ("ipadbooth", "iPadBooth"),
     ("airbooth", "Airbooth"),
+    (AI_BOOTH_CODE, "Photobooth IA"),
 )
 QUOTE_MAIL_TYPES = {
     "devis", "rappel_devis", "last_rappel_devis", "prolongation_devis",
@@ -151,11 +153,13 @@ def prepare_commercial_insights(events, processed_ids, mail_signals, last_contac
         pending = processed and not signed and not refused
         value = amount(event, signed=signed)
 
-        if event.event_product is None:
+        if event.event_product is None and not event.has_ai_booth:
             missing_products += 1
         else:
             for row in products:
-                if not getattr(event.event_product, row["field"], False):
+                selected = (event.has_ai_booth if row["field"] == AI_BOOTH_CODE
+                            else getattr(event.event_product, row["field"], False))
+                if not selected:
                     continue
                 row["requests"] += 1
                 if not processed:

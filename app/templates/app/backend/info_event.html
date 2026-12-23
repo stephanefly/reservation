@@ -46,7 +46,7 @@
     <section class="event-kpis" aria-label="Résumé de l'événement">
         <article class="event-kpi">
             <span class="event-kpi__label"><i class="fas fa-calculator"></i> Prix proposé</span>
-            <p class="event-kpi__value">{{ event.prix_proposed|default:0 }} €</p>
+            <p class="event-kpi__value">{% if ai_line and ai_line.amount == None %}Tarif à renseigner{% else %}{{ event.prix_proposed|default_if_none:0 }} €{% endif %}</p>
         </article>
         <article class="event-kpi">
             <span class="event-kpi__label"><i class="fas fa-check-circle"></i> Prix validé</span>
@@ -377,7 +377,7 @@
                         </div>
                         <div class="event-field">
                             <label for="prix_proposed">Prix proposé (€)</label>
-                            <input id="prix_proposed" type="number" name="prix_proposed" value="{{ event.prix_proposed|default:0 }}" readonly>
+                            <input id="prix_proposed" type="number" name="prix_proposed" value="{{ event.prix_proposed|default_if_none:'' }}" readonly>
                             <p class="event-field__help">Calculé automatiquement à l'enregistrement.</p>
                         </div>
                         <div class="event-field">
@@ -386,6 +386,28 @@
                         </div>
                     </div>
                 </section>
+
+                {% if ai_line %}
+                <section class="event-actions">
+                    <h2>{{ ai_line.label }}</h2>
+                    <label for="ai_amount">Tarif de la prestation (€)</label>
+                    <input type="number" name="ai_amount" id="ai_amount" min="0" max="100000" step="1"
+                           value="{{ ai_line.amount|default_if_none:'' }}">
+                    <p>{% if ai_line.amount == None %}Tarif à renseigner{% elif ai_sent %}Devis envoyé{% elif ai_approved %}Devis validé, envoi manuel en attente{% else %}Devis à valider{% endif %}</p>
+                    {% for option in ai_options %}
+                    <label for="photo_source_{{ option.code }}">Photos pour {{ option.label }}</label>
+                    <select id="photo_source_{{ option.code }}" name="photo_source_{{ option.code }}">
+                        <option value="">Choisir une prestation</option>
+                        {% for code, label in option.choices.items %}
+                        <option value="{{ code }}"{% if option.source == code %} selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    {% endfor %}
+                    {% if event.event_token and not ai_sent %}
+                    <button class="event-save-button" type="submit" name="approve_ai_quote" value="1">Enregistrer et valider le devis</button>
+                    {% endif %}
+                </section>
+                {% endif %}
 
                 <div class="event-save-bar">
                     <p class="event-save-state" id="event-save-state">
@@ -403,7 +425,7 @@
                 <h2>Actions sur l'événement</h2>
                 <p class="event-actions__intro">Documents, envois et changement de parcours commercial.</p>
 
-                {% if event.prix_proposed %}
+                {% if event.prix_proposed != None %}
                 <div class="event-action-grid">
                     <form method="POST" action="{% url 'generate_devis_pdf' event.id %}">{% csrf_token %}<button class="event-action-button" type="submit"><i class="fas fa-file-pdf"></i> Générer le devis</button></form>
                     <form method="POST" action="{% url 'generate_facture_pdf' event.id %}">{% csrf_token %}<button class="event-action-button" type="submit"><i class="fas fa-receipt"></i> Générer la facture</button></form>
@@ -411,8 +433,12 @@
                         {% csrf_token %}
                         <button class="event-action-button" type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i> Envoyer la facture</button>
                     </form>
+                    {% if not ai_line or ai_approved and not ai_sent %}
                     <form method="POST" action="{% url 'confirmation_envoi_mail' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--warning" type="submit"><i class="fas fa-paper-plane"></i> Envoyer le devis</button></form>
-                    <form method="POST" action="{% url 'confirmation_val_devis' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--success" type="submit"><i class="fas fa-check"></i> Valider le devis</button></form>
+                    {% endif %}
+                    {% if not ai_line or ai_sent %}
+                    <form method="POST" action="{% url 'confirmation_val_devis' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--success" type="submit"><i class="fas fa-check"></i> {% if ai_line %}Confirmer la réservation{% else %}Valider le devis{% endif %}</button></form>
+                    {% endif %}
                     <form method="POST" action="{% url 'relance_espace_client' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--warning" type="submit"><i class="fas fa-redo-alt"></i> Relancer l'espace client</button></form>
                     <form method="POST" action="{% url 'send_media' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--purple" type="submit"><i class="fas fa-photo-video"></i> Envoyer les médias</button></form>
                     <form method="POST" action="{% url 'refused_devis' event.id %}">{% csrf_token %}<button class="event-action-button event-action-button--danger" type="submit"><i class="fas fa-times"></i> Refuser le devis</button></form>
