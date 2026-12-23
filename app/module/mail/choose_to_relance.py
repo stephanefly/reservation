@@ -50,7 +50,8 @@ def process_events_until(min_days_ago: int, current_status: str, new_status: str
                 continue
 
             # Envoi email (idéalement asynchrone)
-            send_mail_event(evt, email_template)
+            if not send_mail_event(evt, email_template):
+                continue
 
             # MàJ atomiques
             evt.status = new_status

@@ -99,6 +99,17 @@
                             <div class="product-inclusions"><b>Inclus dans votre prestation</b><ul><li>Vidéos 4K illimitées</li><li>Jusqu’à 10 personnes</li><li>Livraison et installation</li><li>Animateur sur place</li><li>Personnalisation vidéo</li></ul></div>
                         </div>
                     </article>
+                    {% if ai_booth %}
+                    <button type="button" class="choice-card product-card selectable-image" data-value="photobooth-ia"
+                            data-title="{{ ai_booth.name }}" data-position="{{ ai_booth.display_order }}" aria-pressed="false">
+                        {% if ai_booth.image_url %}<img src="{{ ai_booth.image_url }}" alt="">{% endif %}
+                        <span class="choice-content">
+                            <strong>{{ ai_booth.name }}</strong>
+                            <span>{{ ai_booth.description }}</span>
+                            <span>Sur devis</span>
+                        </span>
+                    </button>
+                    {% endif %}
                 </div>
 
                 <div class="step-header compact-step-header general-options-header" id="decors-livres-or">
@@ -142,9 +153,9 @@
                 </div>
 
    <div class="related-options-stack clean-options-stack">
-                <div class="linked-option-zone option-group-zone clean-option-group" data-for="Photobooth,Miroirbooth">
+                <div class="linked-option-zone option-group-zone clean-option-group" data-for="Photobooth,Miroirbooth{% if ai_photo_options %},photobooth-ia{% endif %}">
                     <div class="option-group-header clean-group-header">
-                        <strong>Photobooth / Miroirbooth</strong>
+                        <strong>{% if ai_photo_options %}Compléments photo{% else %}Photobooth / Miroirbooth{% endif %}</strong>
                         <span>Souvenirs imprimés et décor</span>
                     </div>
 
@@ -162,7 +173,7 @@
                             </div>
                         </article>
 
-                        <div class="quantity-line-option" data-option-key="magnets_range">
+                        <div class="quantity-line-option" data-option-key="magnets_range" data-ai="{% if 'magnets' in ai_photo_options %}yes{% endif %}">
                             <img src="{% static 'img/magnets.png' %}" alt="Magnets photos">
 
                             <div class="option-line-main">
@@ -175,6 +186,7 @@
                             </div>
 
                             <input type="hidden" value="{{ form.magnets_range|default:'0' }}" name="magnets_range" id="MagnetsRange">
+                            {% if ai_booth %}{% include 'app/frontend/photo_source.html' with code='magnets' current=form.photo_source_magnets %}{% endif %}
 
                             <div class="quantity-line-actions magnet-line-actions" aria-label="Choix du nombre de magnets">
                                 <button type="button" class="quantity-choice magnet-choice selected" data-target="MagnetsRange" data-label="magnets" data-empty-label="Sans magnets" data-value="0">Sans</button>
@@ -186,7 +198,7 @@
                             </div>
                         </div>
 
-                        <div class="quantity-line-option" data-option-key="PorteCles_range">
+                        <div class="quantity-line-option" data-option-key="PorteCles_range" data-ai="{% if 'PorteCles' in ai_photo_options %}yes{% endif %}">
                             <img src="{% static 'img/PorteCles.png' %}" alt="Porte-clés photos">
 
                             <div class="option-line-main">
@@ -198,6 +210,7 @@
                             </div>
 
                             <input type="hidden" value="{{ form.PorteCles_range|default:'0' }}" name="PorteCles_range" id="PorteClesRange">
+                            {% if ai_booth %}{% include 'app/frontend/photo_source.html' with code='PorteCles' current=form.photo_source_PorteCles %}{% endif %}
 
                             <div class="quantity-line-actions portecles-line-actions" aria-label="Choix du nombre de porte-clés">
                                 <button type="button" class="quantity-choice PorteCles-choice selected" data-target="PorteClesRange" data-label="porte-clés" data-empty-label="Sans porte-clés" data-value="0">Sans</button>
@@ -210,7 +223,7 @@
                             </div>
                         </div>
 
-                        <div class="quantity-line-option" data-option-key="MagnetsSimple_range">
+                        <div class="quantity-line-option" data-option-key="MagnetsSimple_range" data-ai="{% if 'MagnetsSimple' in ai_photo_options %}yes{% endif %}">
                             <img src="{% static 'img/MagnetsSimple.png' %}" alt="Magnets simples">
 
                             <div class="option-line-main">
@@ -222,6 +235,7 @@
                             </div>
 
                             <input type="hidden" value="{{ form.MagnetsSimple_range|default:'0' }}" name="MagnetsSimple_range" id="MagnetsSimpleRange">
+                            {% if ai_booth %}{% include 'app/frontend/photo_source.html' with code='MagnetsSimple' current=form.photo_source_MagnetsSimple %}{% endif %}
 
                             <div class="quantity-line-actions magnetssimple-line-actions" aria-label="Choix du nombre de magnets simples">
                                 <button type="button" class="quantity-choice MagnetsSimple-choice selected" data-target="MagnetsSimpleRange" data-label="magnets simples" data-empty-label="Sans magnets simples" data-value="0">Sans</button>
@@ -1484,6 +1498,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const summaryOptions = document.getElementById("summaryOptions");
 
     const heureRange = document.getElementById("heureRange");
+    const durationStep = heureRange.closest(".wizard-step");
+    const aiCode = "photobooth-ia";
+    const aiCard = document.querySelector('.selectable-image[data-value="photobooth-ia"]');
+    const photoGroups = Array.from(document.querySelectorAll(".quantity-line-option[data-ai]"));
+    if (aiCard && Number(aiCard.dataset.position) > 0) {
+        const grid = aiCard.parentElement;
+        grid.insertBefore(aiCard, grid.children[Number(aiCard.dataset.position) - 1] || null);
+    }
     const heureValue = document.getElementById("heureValue");
 
     const typePersonne = document.getElementById("id_personne");
@@ -1563,7 +1585,10 @@ document.addEventListener("DOMContentLoaded", function () {
                     return null;
                 }
 
-                return option.title + " : " + value + " " + option.label;
+                const source = document.getElementById(option.inputId).closest(".quantity-line-option")
+                    .querySelector(".photo-source select:enabled");
+                const label = source?.selectedOptions[0]?.value ? " · " + source.selectedOptions[0].textContent : "";
+                return option.title + " : " + value + " " + option.label + label;
             })
             .filter(Boolean);
     }
@@ -1614,12 +1639,17 @@ document.addEventListener("DOMContentLoaded", function () {
         updateSummary();
     }
 
-    function validateCurrentStep() {
+    function validateCurrentStep(submitting = false) {
         clearInvalidFields();
 
         const hasStandaloneSelection = panelSelected?.checked || getStandaloneProducts().length > 0;
         if (getSelectedProducts().length === 0 && !hasStandaloneSelection) {
             setMessage("Veuillez sélectionner au moins une prestation.");
+            return false;
+        }
+        if ((submitting || relatedOptionsStep.classList.contains("active"))
+                && form.querySelector(".photo-source select:enabled:invalid")) {
+            setMessage("Choisissez la prestation qui fournit les photos pour chaque complément.");
             return false;
         }
 
@@ -1701,10 +1731,47 @@ document.addEventListener("DOMContentLoaded", function () {
                 });
             }
         });
+        document.querySelectorAll(".selectable-option[data-for]").forEach(function (option) {
+            const available = optionIsCompatible(option.dataset.for, selectedProducts);
+            option.style.display = available ? "" : "none";
+            if (!available) option.classList.remove("selected");
+        });
 
+        const aiOnly = selectedProducts.length === 1 && selectedProducts[0] === aiCode;
+        durationStep.hidden = aiOnly;
+        heureRange.disabled = aiOnly;
         relatedOptionsStep.hidden = visibleGroupCount === 0;
-        boothInclusions.hidden = selectedProducts.length === 0;
+        boothInclusions.hidden = selectedProducts.length === 0 || aiOnly;
         setStep(0);
+    }
+
+    function updatePhotoSources() {
+        const selected = getSelectedProductValues();
+        const withAI = selected.includes(aiCode);
+        photoGroups.forEach(function (group) {
+            const input = group.querySelector("input[type=hidden]");
+            const wrapper = group.querySelector(".photo-source");
+            if (!wrapper) return;
+            const select = wrapper.querySelector("select");
+            const compatible = selected.filter(code => code === "Photobooth" || code === "Miroirbooth"
+                || (code === aiCode && group.dataset.ai === "yes"));
+            const available = compatible.length > 0;
+            group.style.display = available ? "" : "none";
+            if (!available) resetQuantityOption(input.id);
+            const previous = select.value;
+            Array.from(select.options).slice(1).forEach(function (option) {
+                option.hidden = option.disabled = !compatible.includes(option.value);
+            });
+            select.disabled = !withAI || !available || !getQuantityValue(input.id);
+            select.required = !select.disabled;
+            wrapper.hidden = select.disabled;
+            if (previous && !compatible.includes(previous) && !select.disabled) {
+                select.dataset.reassign = "yes";
+            }
+            select.value = compatible.includes(previous) ? previous
+                : compatible.length === 1 && !previous && !select.dataset.reassign ? compatible[0] : "";
+            if (select.disabled || select.value) delete select.dataset.reassign;
+        });
     }
 
     function updateQuantityDisplay(inputId) {
@@ -1747,6 +1814,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function updateSummary() {
+        updatePhotoSources();
         const productTitles = getSelectedProductTitles();
         productTitles.push(...getStandaloneProducts().map(card => card.dataset.title));
         if (panelSelected?.checked) {
@@ -1756,7 +1824,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const quantityOptions = getQuantityOptionsForSummary();
 
         summaryProducts.textContent = productTitles.length > 0 ? productTitles.join(" + ") : "À choisir";
-        summaryDuration.textContent = heureRange.value + " h";
+        summaryDuration.textContent = heureRange.disabled ? "À définir" : heureRange.value + " h";
 
         const allOptions = quantityOptions.concat(optionTitles);
         summaryOptions.textContent = allOptions.length > 0 ? allOptions.join(" | ") : "Aucune";
@@ -1768,8 +1836,11 @@ document.addEventListener("DOMContentLoaded", function () {
         document.querySelectorAll(".general-option").forEach(function (card) {
             card.setAttribute("aria-pressed", String(card.classList.contains("selected")));
         });
+        if (aiCard) aiCard.setAttribute("aria-pressed", String(aiCard.classList.contains("selected")));
         updateSelectedInputs();
     }
+
+    photoGroups.forEach(group => group.querySelector(".photo-source select")?.addEventListener("change", updateSummary));
 
     document.querySelectorAll(".selectable-image").forEach(function (card) {
         card.addEventListener("click", function () {
@@ -1864,7 +1935,7 @@ document.addEventListener("DOMContentLoaded", function () {
     panelQuantity?.addEventListener("change", updateSummary);
 
     form.addEventListener("submit", function (event) {
-        if (!validateCurrentStep()) {
+        if (!validateCurrentStep(true)) {
             event.preventDefault();
             return;
         }

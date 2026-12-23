@@ -116,6 +116,7 @@
         <label for="commercial-start">Demandes créées depuis le<input id="commercial-start" type="date" name="start_date" value="{{ start_date }}"></label>
         <label for="commercial-end">Jusqu'au<input id="commercial-end" type="date" name="end_date" value="{{ end_date }}"></label>
         <label for="commercial-segment">Clients<select id="commercial-segment" name="segment"><option value="all" {% if segment == 'all' %}selected{% endif %}>Tous les clients</option><option value="individual" {% if segment == 'individual' %}selected{% endif %}>Particuliers</option><option value="business" {% if segment == 'business' %}selected{% endif %}>Entreprises</option></select></label>
+        <label for="commercial-product">Prestation<select id="commercial-product" name="product"><option value="">Toutes les prestations</option><option value="photobooth-ia"{% if product == 'photobooth-ia' %} selected{% endif %}>Photobooth IA</option></select></label>
         <button class="backend-button backend-button--primary" type="submit">Afficher</button><a class="backend-button backend-button--secondary" href="{% url 'graph_commercial_stats' %}">Tout l'historique</a>
     </form>
     {% if error %}<p role="alert" class="commercial-error">{{ error }}</p>{% else %}
@@ -136,7 +137,7 @@
         <nav class="commercial-alert-filters" aria-label="Filtrer les alertes commerciales">
             {% for category in commercial_alert_categories %}
                 <a class="commercial-alert-filter {% if category.selected %}commercial-alert-filter--active{% endif %}"
-                   href="?start_date={{ start_date|urlencode }}&amp;end_date={{ end_date|urlencode }}&amp;segment={{ segment|urlencode }}&amp;alert={{ category.key }}#commercial-alerts"
+                   href="?start_date={{ start_date|urlencode }}&amp;end_date={{ end_date|urlencode }}&amp;segment={{ segment|urlencode }}&amp;product={{ product|urlencode }}&amp;alert={{ category.key }}#commercial-alerts"
                    {% if category.selected %}aria-current="page"{% endif %}>{{ category.label }} <strong>{{ category.count }}</strong></a>
             {% endfor %}
         </nav>

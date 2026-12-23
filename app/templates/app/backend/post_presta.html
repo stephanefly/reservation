@@ -108,6 +108,12 @@
             {% if event.event_product.voguebooth %}<span class="highlight-prestation">VogueBooth</span>, {% endif %}
             {% if event.event_product.ipadbooth %}<span class="highlight-prestation">Ipadebooth</span>, {% endif %}
             {% if event.event_product.airbooth %}<span class="highlight-prestation">Ipadebooth</span>, {% endif %}
+            {% for line in event.quote_product_lines.all %}
+                {% if line.manual_pricing %}
+                    <span class="highlight-prestation">{{ line.label }}</span>
+                    {% for source in line.photo_sources.values %}<small>Photos du complément · {{ source.label }}</small>{% endfor %}
+                {% endif %}
+            {% endfor %}
           </td>
           <td>
             {% if event.event_option.MurFloral %}<span class="highlight-option">MurFloral</span>, {% endif %}

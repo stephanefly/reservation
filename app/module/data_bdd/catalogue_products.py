@@ -5,7 +5,14 @@ GENERAL_PRODUCT_CODES = (
     "PanneauBienvenue", "Holo3D",
 )
 XXL_CODE = "panneaux_xxl"
+AI_BOOTH_CODE = "photobooth-ia"
 PROMOTED_PRODUCT_CODES = (*GENERAL_PRODUCT_CODES, XXL_CODE)
+PHOTO_OPTIONS = {
+    "magnets": "Magnets photos",
+    "PorteCles": "Porte-clés",
+    "MagnetsSimple": "Magnets simples",
+}
+PHOTO_BOOTHS = {"Photobooth": "Photobooth", "Miroirbooth": "Miroirbooth"}
 
 
 def selected_catalogue_products(option):
@@ -41,7 +48,7 @@ def sync_quote_product_lines(event, create_codes, public=False):
         raise ValueError("Un des produits sélectionnés n’est plus disponible.")
 
     for code, line in existing_lines.items():
-        if code not in selected_codes:
+        if code in PROMOTED_PRODUCT_CODES and code not in selected_codes:
             line.delete()
     for code in selected_codes & (existing_lines.keys() | entries.keys()):
         line = existing_lines.get(code)
@@ -58,3 +65,46 @@ def sync_quote_product_lines(event, create_codes, public=False):
         if not 0 <= line.discount <= line.amount:
             raise ValueError(f"La remise de {line.label} doit être comprise entre 0 et {line.amount} €.")
         line.save()
+
+
+def public_ai_booth():
+    from django.db import DatabaseError
+    from quote_control.models import CatalogEntry
+
+    try:
+        return CatalogEntry.objects.filter(
+            code=AI_BOOTH_CODE, kind="product", active=True, public_enabled=True,
+        ).first()
+    except DatabaseError:
+        return None
+
+
+def photo_sources(booth, selected, quantities, submitted, *, existing=None):
+    """Enregistrer le code et le libellé de la prestation qui fournit les photos."""
+    assigned = {}
+    existing = existing or {}
+    for code, label in PHOTO_OPTIONS.items():
+        if not quantities.get(code):
+            continue
+        choices = {key: name for key, name in PHOTO_BOOTHS.items() if key in selected}
+        if code in booth.photo_option_codes:
+            choices[AI_BOOTH_CODE] = booth.name
+        previous = existing.get(code)
+        if previous and previous["code"] == AI_BOOTH_CODE:
+            choices.setdefault(AI_BOOTH_CODE, previous["label"])
+        if not choices:
+            raise ValueError(f"{label} : aucune prestation photo compatible.")
+        source = submitted.get(f"photo_source_{code}")
+        if not source and len(choices) == 1 and not previous:
+            source = next(iter(choices))
+        if source not in choices:
+            raise ValueError(f"{label} : choisissez la prestation qui fournit les photos.")
+        assigned[code] = {"code": source, "label": choices[source]}
+    return assigned
+
+
+def manual_quote_line(event, lines=None):
+    if lines is None:
+        lines = quote_product_lines(event)
+    line = lines.get(AI_BOOTH_CODE)
+    return line if line is not None and line.manual_pricing else None

@@ -4,7 +4,7 @@ import logging
 
 from django.db import DatabaseError
 
-from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES
+from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES, manual_quote_line
 
 from .engine import analyse_quote, has_extra_options, selected_products, selected_options_summary
 from .catalog import SOURCE_KEYS
@@ -26,7 +26,8 @@ def log_manual(event, reason):
 
 def final_automatic_guard(event, pack_code):
     """Dernier contrôle indépendant du calcul et des prix, sur la demande sauvegardée."""
-    if event.client.raison_sociale or (event.client.how_find or "").strip().upper() not in SOURCE_KEYS:
+    if (manual_quote_line(event) or event.client.raison_sociale
+            or (event.client.how_find or "").strip().upper() not in SOURCE_KEYS):
         return False
     products = selected_products(event)
     if CatalogEntry.objects.filter(kind="product", code__in=products, active=True).count() != len(products):
@@ -52,6 +53,9 @@ def process_instant_quote(event, send_mail):
     Aucun statut de réservation, paiement ou signature n'est validé.
     """
     try:
+        if manual_quote_line(event):
+            log_manual(event, "Photobooth IA : tarif à renseigner, devis manuel obligatoire")
+            return False
         # La case du Catalogue pilote les envois : aucun autre interrupteur.
         # Si la table n'est pas installee, les envois restent suspendus.
         if not has_automatic_offers():

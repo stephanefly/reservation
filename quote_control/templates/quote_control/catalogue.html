@@ -129,7 +129,7 @@
         <p class="meta">Cliquez sur une offre pour modifier son prix.</p>
         {% for item in product_rows %}
         <div class="item {% if not item.active %}off{% endif %}">
-          <div class="item-title"><a href="?edit={{ item.pk }}#edition">{{ item.name }}</a><span class="item-price">{{ item.price }} € TTC</span></div>
+          <div class="item-title"><a href="?edit={{ item.pk }}#edition">{{ item.name }}</a><span class="item-price">{% if item.code == 'photobooth-ia' %}Sur devis{% else %}{{ item.price }} € TTC{% endif %}</span></div>
           {% if item.pricing.available %}
           <p class="price-detail">Prix de base : <del>{{ item.pricing.reference }} €</del>
           {% if item.pricing.discount %}<span class="saving">Remise −{{ item.pricing.discount }} €</span>
@@ -214,7 +214,7 @@
               {% if field.name == 'kind' or field.name == 'code' or field.name == 'name' or field.name == 'description' or field.name == 'price' %}
                 <div class="form-field">
                   {{ field.label_tag }}
-                  {{ field }}
+                  {% if editing.code == 'photobooth-ia' and field.name == 'price' %}Sur devis{% else %}{{ field }}{% endif %}
                   {% if field.help_text %}<p class="meta">{{ field.help_text }}</p>{% endif %}
                   {% for error in field.errors %}<p class="field-errors" role="alert">{{ error }}</p>{% endfor %}
                 </div>
@@ -225,7 +225,7 @@
           <fieldset>
             <legend>2. Visibilité et devis</legend>
             {% for field in form.visible_fields %}
-              {% if field.name == 'active' or field.name == 'auto_enabled' or field.name == 'public_enabled' or field.name == 'image_url' %}
+              {% if field.name == 'active' or field.name == 'auto_enabled' or field.name == 'public_enabled' or field.name == 'image_url' or field.name == 'photo_option_codes' or field.name == 'display_order' or field.name == 'equipment_capacity' %}
                 <div class="form-field">
                   {{ field }} {{ field.label_tag }}
                   {% if field.help_text %}<p class="meta">{{ field.help_text }}</p>{% endif %}

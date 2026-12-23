@@ -476,7 +476,7 @@
                                 <span class="quote-row-summary__product-tag">{{ event.event_option.get_selected_options }}</span>
                             {% elif not event.quote_product_lines.all %}<span class="quote-row-summary__missing">—</span>{% endif %}
                             {% for line in event.quote_product_lines.all %}
-                                <span class="quote-row-summary__product-tag">{{ line.label }}{% if line.quantity > 1 %} × {{ line.quantity }}{% endif %}</span>
+                                <span class="quote-row-summary__product-tag">{{ line.label }}{% if line.quantity > 1 %} × {{ line.quantity }}{% endif %}{% if line.manual_pricing and line.amount == None %} · Tarif à renseigner{% endif %}</span>
                             {% endfor %}
                         </span>
                     </span>

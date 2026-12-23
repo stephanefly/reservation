@@ -3,10 +3,12 @@ from django.shortcuts import render
 from app.models import Event  # adapte l'import si besoin
 from datetime import timedelta
 from django.utils.timezone import now
+from app.module.data_bdd.catalogue_products import AI_BOOTH_CODE, manual_quote_line
+from quote_control.models import CatalogEntry
 
 def get_stock_machines():
     """Retourne le stock global de machines."""
-    return {
+    stock = {
         "photobooth": 3,
         "miroirbooth": 2,
         "videobooth": 2,
@@ -14,6 +16,10 @@ def get_stock_machines():
         "ipadbooth": 1,
         "airbooth": 1,
     }
+    ai = CatalogEntry.objects.filter(code=AI_BOOTH_CODE, kind="product").first()
+    if ai and (ai.active or ai.quoteproductline_set.filter(manual_pricing=True).exists()):
+        stock[AI_BOOTH_CODE] = ai.equipment_capacity
+    return stock
 
 
 def get_stock_options():
@@ -104,7 +110,7 @@ def group_events_by_date(full_events, stock_machines, stock_options):
     # Calcul des disponibilités machines et options
     for date_str, info in grouped.items():
         info["machines_available"] = {
-            m: stock_machines[m] - info["machines_used"][m]
+            m: None if stock_machines[m] is None else stock_machines[m] - info["machines_used"][m]
             for m in stock_machines
         }
         info["options_available"] = {
@@ -160,6 +166,7 @@ def transform_event_data(events):
     for event in events:
         products = getattr(event, "event_product", None)
         options = getattr(event, "event_option", None)
+        ai = manual_quote_line(event)
 
         machines = {
             "photobooth": bool(getattr(products, "photobooth", False)),
@@ -169,15 +176,22 @@ def transform_event_data(events):
             "ipadbooth": bool(getattr(products, "ipadbooth", False)),
             "airbooth": bool(getattr(products, "airbooth", False)),
         }
+        selected = products.get_selected_booths() if products else ""
+        option_labels = options.get_selected_options() if options else ""
+        if ai:
+            machines[AI_BOOTH_CODE] = True
+            selected = ", ".join(filter(None, (selected, ai.label)))
+            source_labels = [f"Photos {code} : {data['label']}" for code, data in ai.photo_sources.items()]
+            option_labels = ", ".join(filter(None, (option_labels, *source_labels)))
 
         data.append({
             "date": event.event_details.date_evenement.strftime("%Y-%m-%d"),
             "title": event.client.nom,
-            "product": products.get_selected_booths() if products else "",
+            "product": selected,
             "ville": event.event_details.ville_evenement,
             "code_postal": event.event_details.code_postal_evenement,
             "machines": machines,
-            "options": options.get_selected_options() if options else "",
+            "options": option_labels,
         })
 
     return data

@@ -8,7 +8,7 @@ import logging
 
 from django.db import DatabaseError
 
-from app.module.data_bdd.catalogue_products import PROMOTED_PRODUCT_CODES, XXL_CODE
+from app.module.data_bdd.catalogue_products import AI_BOOTH_CODE, PROMOTED_PRODUCT_CODES, XXL_CODE
 from app.module.data_bdd.price import PRIX_PRODUITS
 from .catalog import PACKS, PRIX_VENTE_PAR_DEFAUT, PRODUCT_KEYS
 from .models import CatalogEntry
@@ -108,7 +108,11 @@ def _get_public_options():
             CatalogEntry.objects.filter(kind__in=("option", "product"), active=True, public_enabled=True)
             .values("code", "name", "description", "image_url", "kind")
         )
-        options = [item for item in options if item["kind"] == "option" or item["code"] in PROMOTED_PRODUCT_CODES]
+        options = [
+            item for item in options
+            if item["code"] != AI_BOOTH_CODE
+            and (item["kind"] == "option" or item["code"] in PROMOTED_PRODUCT_CODES)
+        ]
     except DatabaseError:
         logger.warning("Publication des options indisponible : affichage du catalogue de repli")
         try:
@@ -145,6 +149,7 @@ def get_public_catalogue():
     prices = dict(PRIX_PRODUITS)
     prices.update(PRIX_VENTE_PAR_DEFAUT)
     packs = dict(_PACK_DEFAULTS)
+    ai_booth = None
     visibility = {code: True for code in PRODUCT_KEYS}
     visibility.update({code.replace("-", "_"): True for code in _KNOWN_PACK_KEYS})
 
@@ -159,7 +164,11 @@ def get_public_catalogue():
         rows = []
 
     for kind, code, price, active in rows:
-        if kind == "product" and code in PRODUCT_KEYS:
+        if kind == "product" and code == AI_BOOTH_CODE and active:
+            from app.module.data_bdd.catalogue_products import public_ai_booth
+
+            ai_booth = public_ai_booth()
+        elif kind == "product" and code in PRODUCT_KEYS:
             visibility[code] = active
             if active:
                 prices[code] = price
@@ -176,4 +185,5 @@ def get_public_catalogue():
         "pack_prices": packs,
         "public_active": visibility,
         "public_options": _get_public_options(),
+        "ai_booth": ai_booth,
     }

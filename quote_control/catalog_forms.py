@@ -2,7 +2,7 @@
 from django import forms
 from django.db.models import Q
 
-from app.module.data_bdd.catalogue_products import GENERAL_PRODUCT_CODES, PROMOTED_PRODUCT_CODES, XXL_CODE
+from app.module.data_bdd.catalogue_products import AI_BOOTH_CODE, GENERAL_PRODUCT_CODES, PHOTO_OPTIONS, PROMOTED_PRODUCT_CODES, XXL_CODE
 
 from app.module.data_bdd.price import PRIX_PRODUITS
 from .catalog import PRODUCT_KEYS
@@ -18,6 +18,14 @@ QUANTITY_OPTIONS = ("PorteCles", "magnets", "MagnetsSimple")
 
 
 class CatalogEntryForm(forms.ModelForm):
+    photo_option_codes = forms.MultipleChoiceField(
+        required=False, choices=tuple(PHOTO_OPTIONS.items()), label="Compléments photo compatibles",
+        widget=forms.CheckboxSelectMultiple,
+    )
+    display_order = forms.IntegerField(
+        required=False, min_value=0, max_value=7, label="Position dans le formulaire",
+        help_text="De 1 à 7. Laissez vide ou indiquez 0 pour afficher la carte en dernière position.",
+    )
     product_codes = forms.MultipleChoiceField(required=False, label="Machines incluses",
                                                help_text="Cochez les machines de ce pack.",
                                                widget=forms.CheckboxSelectMultiple)
@@ -34,12 +42,14 @@ class CatalogEntryForm(forms.ModelForm):
     class Meta:
         model = CatalogEntry
         fields = ("kind", "code", "name", "description", "price",
-                  "public_enabled", "image_url", "active", "auto_enabled")
+                  "public_enabled", "image_url", "active", "auto_enabled",
+                  "photo_option_codes", "display_order", "equipment_capacity")
         labels = {
             "kind": "Type d'offre", "code": "Code unique", "name": "Nom commercial",
             "description": "Description", "price": "Prix TTC (€)",
             "public_enabled": "Publier sur le site et la brochure", "image_url": "Image de l’article",
             "active": "Visible et disponible", "auto_enabled": "Activer les devis automatiques pour cette offre",
+            "equipment_capacity": "Nombre de bornes IA disponibles par date",
         }
         help_texts = {
             "kind": "Machine, option ou pack.",
@@ -51,6 +61,7 @@ class CatalogEntryForm(forms.ModelForm):
             "image_url": "Chemin /static/... ou URL HTTPS de la photo.",
             "active": "Décochez pour retirer l'offre de la vente. Les anciens devis restent intacts.",
             "auto_enabled": "Une fois l'offre enregistrée, les nouvelles demandes compatibles peuvent être traitées automatiquement. Entreprises et recommandations restent manuelles.",
+            "equipment_capacity": "Laissez vide tant que la capacité est inconnue. La réservation restera bloquée.",
         }
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
@@ -66,12 +77,18 @@ class CatalogEntryForm(forms.ModelForm):
         options = CatalogEntry.objects.filter(Q(kind="option") | Q(kind="product", code__in=GENERAL_PRODUCT_CODES)).order_by("name")
         self.fields["product_codes"].choices = [(x.code, x.name) for x in products]
         self.fields["option_codes"].choices = [(x.code, x.name) for x in options]
+        if self.instance.code != AI_BOOTH_CODE:
+            for name in ("photo_option_codes", "display_order", "equipment_capacity"):
+                self.fields.pop(name)
         if self.instance and self.instance.pk:
             self.fields["kind"].disabled = True
             self.fields["code"].disabled = True
             if self.instance.code == XXL_CODE:
                 self.fields["price"].disabled = True
                 self.fields["price"].help_text = "Prix de départ. Le montant du devis dépend du lot de 1 à 6 panneaux."
+            if self.instance.code == AI_BOOTH_CODE:
+                self.fields["price"].disabled = True
+                self.fields["price"].help_text = "Sur devis. Le tarif est renseigné dans chaque dossier."
             if not self.is_bound:
                 self.initial["product_codes"] = self.instance.product_codes
                 self.initial["option_codes"] = self.instance.option_codes
@@ -117,6 +134,8 @@ class CatalogEntryForm(forms.ModelForm):
                 if not set(options).issubset(BOOL_OPTIONS):
                     self.add_error("auto_enabled", "Pack avec option non geree par le calcul existant.")
                 # Les quantites gerees sont strictement celles du modele EventOption.
+        if code == AI_BOOTH_CODE:
+            values["display_order"] = values.get("display_order") or 0
         return values
 
     def save(self, commit=True):

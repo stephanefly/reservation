@@ -137,7 +137,9 @@ function showEvents(date) {
 
     const machineRows = Object.entries(data.machines_available).map(([machine, available]) => {
         const used = data.machines_used[machine] || 0;
-        return `<tr><td>${escapeHtml(machine)}</td><td>${used}</td><td><span class="badge-dispo ${availabilityClass(available, used)}">${available}</span></td></tr>`;
+        const label = machine === "photobooth-ia" ? "Photobooth IA" : machine;
+        const availability = available === null ? "À renseigner" : available;
+        return `<tr><td>${escapeHtml(label)}</td><td>${used}</td><td><span class="badge-dispo ${available === null ? "" : availabilityClass(available, used)}">${availability}</span></td></tr>`;
     }).join('');
 
     const optionRows = Object.entries(data.options_available).map(([option, available]) => {

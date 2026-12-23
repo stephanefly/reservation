@@ -18,9 +18,11 @@ from django.shortcuts import render
 from django.db import transaction
 from django.db.models import Q
 from app.module.data_bdd.catalogue_products import (
-    GENERAL_PRODUCT_CODES, PROMOTED_PRODUCT_CODES, XXL_CODE, quote_product_lines, selected_catalogue_products,
+    AI_BOOTH_CODE, GENERAL_PRODUCT_CODES, PHOTO_BOOTHS, PHOTO_OPTIONS, PROMOTED_PRODUCT_CODES, XXL_CODE,
+    manual_quote_line, quote_product_lines, selected_catalogue_products,
 )
 from quote_control.models import CatalogEntry
+from quote_control.manual_quote import approve_quote, check_manual_invoice, quote_snapshot
 from datetime import timedelta
 from django.utils import timezone
 from app.models import EmailMailboxCheck
@@ -111,6 +113,8 @@ def info_event(request, id):
         id=id,
     )
     product_lines = quote_product_lines(event)
+    manual = manual_quote_line(event, product_lines)
+    snapshot = quote_snapshot(event, manual) if manual else None
     entries = CatalogEntry.objects.filter(code__in=PROMOTED_PRODUCT_CODES, kind="product")
     option = event.event_option
     general_products = []
@@ -137,6 +141,22 @@ def info_event(request, id):
         panel_prices[saved_quantity] = option.panneaux_forfait
     return render(request, 'app/backend/info_event.html', {
         'event': event,
+        'ai_line': manual,
+        'ai_approved': bool(snapshot and snapshot == manual.approved_quote),
+        'ai_sent': bool(snapshot and snapshot == manual.sent_quote),
+        'ai_options': [
+            {
+                "code": code, "label": label,
+                "source": manual.photo_sources.get(code, {}).get("code"),
+                "choices": {
+                    **PHOTO_BOOTHS,
+                    **({AI_BOOTH_CODE: manual.label}
+                       if code in manual.product.photo_option_codes
+                       or manual.photo_sources.get(code, {}).get("code") == AI_BOOTH_CODE else {}),
+                },
+            }
+            for code, label in PHOTO_OPTIONS.items()
+        ] if manual else [],
         'general_products': general_products,
         'show_xxl': bool(saved_quantity or (xxl_product and xxl_product.active)),
         'quantites_panneaux': panel_prices.items(),
@@ -149,11 +169,19 @@ def update_event(request, id):
     try:
         with transaction.atomic():
             event = get_object_or_404(Event.objects.select_for_update(), id=id)
+            if request.POST.get("approve_ai_quote") == "1" and not getattr(request.user, "is_staff", False):
+                return HttpResponse(status=403)
             previous_products = selected_catalogue_products(event.event_option)
             if "panneaux_form" in request.POST:
                 quantite = quantite_panneaux(request.POST)
                 appliquer_panneaux(event.event_option, quantite, request.POST.get("panneaux_remise"))
             update_data(event, request, previous_products)
+            if request.POST.get("approve_ai_quote") == "1":
+                event.refresh_from_db()
+                line = manual_quote_line(event)
+                if line is None or not event.event_token:
+                    raise ValueError("La demande doit être confirmée avant validation du devis.")
+                approve_quote(event, line)
     except ValueError as error:
         return HttpResponseBadRequest(str(error))
     return redirect('info_event', id=event.id)
@@ -201,6 +229,9 @@ def del_devis(request, id):
 
 def generate_devis_pdf(request, event_id):
     event = Event.objects.get(id=event_id)
+    line = manual_quote_line(event)
+    if line and quote_snapshot(event, line) is None:
+        return HttpResponseBadRequest("Tarif à renseigner avant de générer le devis.")
     buffer = generate_pdf_devis(event)
     buffer.seek(0)
     response = HttpResponse(buffer, content_type='application/pdf')
@@ -210,7 +241,13 @@ def generate_devis_pdf(request, event_id):
 
 def generate_facture_pdf(request, event_id):
     event = Event.objects.get(id=event_id)
-    buffer = generate_pdf_facture(event)
+    try:
+        if check_manual_invoice(event):
+            buffer = generate_pdf_facture(event, check_validated_total=True)
+        else:
+            buffer = generate_pdf_facture(event)
+    except InvoiceDataError as error:
+        return HttpResponseBadRequest(str(error))
     buffer.seek(0)
     response = HttpResponse(buffer, content_type='application/pdf')
     response['Content-Disposition'] = 'attachment; filename="facture.pdf"'
@@ -251,6 +288,12 @@ def confirmation_envoi_mail(request, event_id):
 def envoi_mail_devis(request, event_id):
     if request.method == 'POST':  # Assurez-vous que la confirmation a été faite
         event = Event.objects.get(id=event_id)
+        if manual_quote_line(event):
+            if not getattr(request.user, "is_staff", False):
+                return HttpResponse(status=403)
+            delivered = send_mail_event(event, "devis", manual=True)
+            return render(request, 'app/backend/retour_lst_devis.html',
+                          {'mail': delivered}, status=200 if delivered else 409)
         if send_mail_event(event,'devis'):
 
             # MAJ BDD
@@ -273,7 +316,8 @@ def view_test_mail_devis(request, event_id):
 
 def rappel_devis_client(request, event_id):
     event = get_object_or_404(Event, pk=event_id)
-    send_mail_event(event, 'rappel_devis')
+    if not send_mail_event(event, 'rappel_devis'):
+        return HttpResponseBadRequest("Le devis doit être validé et envoyé avant la relance.")
     event.status = 'First Rappel'
     event.save()
     event.client.nb_relance_devis += 1
@@ -282,7 +326,8 @@ def rappel_devis_client(request, event_id):
 
 def last_rappel_devis_client(request, event_id):
     event = get_object_or_404(Event, pk=event_id)
-    send_mail_event(event, 'last_rappel_devis')
+    if not send_mail_event(event, 'last_rappel_devis'):
+        return HttpResponseBadRequest("Le devis doit être validé et envoyé avant la relance.")
     event.status = 'Last Rappel'
     event.save()
     event.client.nb_relance_devis += 1
@@ -291,7 +336,8 @@ def last_rappel_devis_client(request, event_id):
 
 def prolongation_devis_client(request, event_id):
     event = get_object_or_404(Event, pk=event_id)
-    send_mail_event(event, 'prolongation_devis')
+    if not send_mail_event(event, 'prolongation_devis'):
+        return HttpResponseBadRequest("Le devis doit être validé et envoyé avant la relance.")
     event.status = 'Prolongation'
     event.save()
     event.client.nb_relance_devis += 1
@@ -300,7 +346,8 @@ def prolongation_devis_client(request, event_id):
 
 def phonebooth_offert_devis_client(request, event_id):
     event = get_object_or_404(Event, pk=event_id)
-    send_mail_event(event, 'phonebooth_offert_devis')
+    if not send_mail_event(event, 'phonebooth_offert_devis'):
+        return HttpResponseBadRequest("Validez la nouvelle offre et envoyez le devis mis à jour.")
     event.status = 'Phonebooth Offert'
     event.save()
     event.client.nb_relance_devis += 1
@@ -309,7 +356,8 @@ def phonebooth_offert_devis_client(request, event_id):
 
 def last_chance_devis_client(request, event_id):
     event = get_object_or_404(Event, pk=event_id)
-    send_mail_event(event, 'last_chance_devis')
+    if not send_mail_event(event, 'last_chance_devis'):
+        return HttpResponseBadRequest("Validez la nouvelle offre et envoyez le devis mis à jour.")
     event.status = 'Last Chance'
     event.save()
     event.client.nb_relance_devis += 1

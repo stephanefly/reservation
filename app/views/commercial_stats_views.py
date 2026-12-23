@@ -8,6 +8,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from app.models import EmailTracking, Event, EventRelance
+from app.module.data_bdd.catalogue_products import AI_BOOTH_CODE
 from app.module.lib_graph.commercial_alerts import (
     MAIL_ISSUE_STATES, MAIL_TOUCH_STATES, prepare_commercial_alerts,
 )
@@ -75,6 +76,13 @@ def commercial_report(request):
         raise ValueError("Choisissez tous les clients, particuliers ou entreprises.")
     if segment != "all":
         queryset = queryset.filter(client__raison_sociale=(segment == "business"))
+    product = request.GET.get("product", "")
+    if product == AI_BOOTH_CODE:
+        queryset = queryset.filter(
+            quote_product_lines__product__code=AI_BOOTH_CODE, quote_product_lines__manual_pricing=True,
+        )
+    elif product:
+        raise ValueError("Choisissez une prestation valide.")
     events = list(queryset.order_by("id"))
     # A subquery avoids a large IN parameter list with historical CRM data.
     tracked_statuses = {}
@@ -88,7 +96,7 @@ def commercial_report(request):
         .values_list("event_traced", "status_devis", "mail_type",
                      "delivery_status", "opened", "opening_tracked", "sent_at")
     ):
-        if delivery_status not in {"preparing", "error", "refused"}:
+        if mail_type != "demande_recue" and delivery_status not in {"preparing", "error", "refused"}:
             tracked_statuses.setdefault(event_id, set()).add(status)
         if not is_quote_tracking(mail_type, status):
             continue
@@ -176,6 +184,7 @@ def graph_commercial_stats(request):
     context = {"start_date": request.GET.get("start_date", ""),
                "end_date": request.GET.get("end_date", ""),
                "segment": request.GET.get("segment", "all"),
+               "product": request.GET.get("product", ""),
                "alert": request.GET.get("alert", "all")}
     try:
         context.update(commercial_report(request))
