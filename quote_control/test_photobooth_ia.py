@@ -72,8 +72,11 @@ class PhotoboothIATests(TestCase):
     def test_publication_and_disabled_post_guard_on_both_steps(self):
         request = self.factory.get("/?prestations=photobooth-ia,inconnue")
         request.session = {}
-        card = 'class="choice-card product-card selectable-image" data-value="photobooth-ia"'
-        self.assertContains(demande_devis(request), card)
+        card = 'class="choice-card option-card featured-ai-option selectable-image" data-value="photobooth-ia"'
+        response = demande_devis(request)
+        self.assertContains(response, card)
+        self.assertContains(response, "photobooth-ia-mariage.webp")
+        self.assertContains(response, "Options et expériences complémentaires")
         self.assertEqual(get_public_catalogue()["ai_booth"], self.booth)
         self.assertContains(self.start(), "Sur devis")
         self.booth.public_enabled = False

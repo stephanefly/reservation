@@ -315,7 +315,15 @@ def run_browser(base_url):
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.goto(ai_url).ok
             assert ai_card.get_attribute("aria-pressed") == "true"
+            assert page.locator(".product-grid .selectable-image[data-value='photobooth-ia']").count() == 0
+            assert page.locator(".general-options-list .featured-ai-option[data-value='photobooth-ia']").count() == 1
+            assert ai_card.locator("img").get_attribute("src").endswith("photobooth-ia-mariage.webp")
+            assert ai_card.bounding_box()["width"] >= 0.95 * page.locator(".general-options-list").bounding_box()["width"]
             assert page.locator("#selectedImages").input_value() == "photobooth-ia"
+            assert page.goto(base_url + "/?options=photobooth-ia").ok
+            assert ai_card.get_attribute("aria-pressed") == "true"
+            assert page.locator("#selectedImages").input_value() == "photobooth-ia"
+            assert page.locator("#selectedOption").input_value() == ""
             assert page.locator("#heureRange").is_disabled()
             page.locator('.selectable-image[data-value="Photobooth"]').click()
             page.locator("#nextStep").click()

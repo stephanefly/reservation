@@ -42,7 +42,7 @@
                 </div>
 
                 <p class="selection-helper">
-                    <a href="#decors-livres-or">Voir les décors et livres d’or</a>
+                    <a href="#decors-livres-or">Voir les options : {% if ai_booth %}Photobooth IA, {% endif %}décors et livres d’or</a>
                 </p>
 
                 <div class="choice-grid product-grid">
@@ -99,24 +99,29 @@
                             <div class="product-inclusions"><b>Inclus dans votre prestation</b><ul><li>Vidéos 4K illimitées</li><li>Jusqu’à 10 personnes</li><li>Livraison et installation</li><li>Animateur sur place</li><li>Personnalisation vidéo</li></ul></div>
                         </div>
                     </article>
-                    {% if ai_booth %}
-                    <button type="button" class="choice-card product-card selectable-image" data-value="photobooth-ia"
-                            data-title="{{ ai_booth.name }}" data-position="{{ ai_booth.display_order }}" aria-pressed="false">
-                        {% if ai_booth.image_url %}<img src="{{ ai_booth.image_url }}" alt="">{% endif %}
-                        <span class="choice-content">
-                            <strong>{{ ai_booth.name }}</strong>
-                            <span>{{ ai_booth.description }}</span>
-                            <span>Sur devis</span>
-                        </span>
-                    </button>
-                    {% endif %}
                 </div>
 
                 <div class="step-header compact-step-header general-options-header" id="decors-livres-or">
-                    <h3>Décors et livres d’or</h3>
-                    <p>Choisissez-les seuls ou ajoutez-les à votre animation.</p>
+                    <h3>Options et expériences complémentaires</h3>
+                    <p>Choisissez-les seules ou ajoutez-les à votre animation.</p>
                 </div>
                 <div class="single-line-options general-options-list">
+                    {% if ai_booth %}
+                    <button type="button" class="choice-card option-card featured-ai-option selectable-image" data-value="photobooth-ia"
+                            data-title="{{ ai_booth.name }}" aria-pressed="false">
+                        <span class="ai-option-visual">
+                            <img src="{% static 'img/photobooth-ia-mariage.webp' %}" width="1200" height="675"
+                                 alt="Exemple de transformation : un couple de mariés en photo originale puis dans un univers de conte de fées">
+                            <span class="ai-option-labels" aria-hidden="true"><span>Photo originale</span><span>Transformée par IA</span></span>
+                        </span>
+                        <span class="choice-content">
+                            <strong>{{ ai_booth.name }}</strong>
+                            <span class="ai-option-description">Transformez les photos de vos invités en portraits féeriques et créatifs. Idéal pour un mariage, un anniversaire ou une soirée.</span>
+                            <span class="ai-option-price">Sur devis</span>
+                            <span class="ai-select-action">Ajouter le Photobooth IA</span>
+                        </span>
+                    </button>
+                    {% endif %}
                     {% if xxl_product %}
                         {% include "app/partials/panneaux_xxl.html" with actif=form.avec_panneaux %}
                     {% endif %}
@@ -1474,6 +1479,120 @@
             white-space: normal;
         }
     }
+    /* Carte IA : une option mise en avant, sur toute la largeur de la grille. */
+    .featured-ai-option {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        align-items: center;
+        width: 100%;
+        min-width: 0;
+        padding: 0;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        border: 2px solid var(--gold);
+        background: linear-gradient(135deg, #292219, #171717);
+        box-shadow: 0 8px 26px rgba(244, 220, 127, 0.18);
+    }
+
+    .featured-ai-option::after {
+        content: none;
+    }
+
+    .featured-ai-option:focus-visible {
+        outline: 3px solid var(--gold-soft);
+        outline-offset: 3px;
+    }
+
+    .ai-option-visual {
+        position: relative;
+        display: block;
+        min-width: 0;
+    }
+
+    .ai-option-visual img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+    }
+
+    .ai-option-labels {
+        position: absolute;
+        bottom: 8px;
+        left: 0;
+        right: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        justify-items: center;
+        gap: 4px;
+        padding: 0 4px;
+        pointer-events: none;
+    }
+
+    .ai-option-labels > span {
+        background: rgba(15, 12, 8, 0.87);
+        color: #fff;
+        border-radius: 999px;
+        padding: 5px 8px;
+        font-size: clamp(10px, 1.3vw, 13px);
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .featured-ai-option .choice-content {
+        display: grid;
+        gap: 10px;
+        padding: 22px;
+        min-width: 0;
+    }
+
+    .featured-ai-option .choice-content strong {
+        color: var(--gold-soft);
+        font-size: clamp(24px, 2.5vw, 32px);
+        line-height: 1.15;
+    }
+
+    .featured-ai-option .choice-content span {
+        display: block;
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.4;
+        overflow: visible;
+        -webkit-line-clamp: unset;
+    }
+
+    .featured-ai-option .choice-content .ai-option-price {
+        color: var(--gold-soft);
+        font-weight: 800;
+    }
+
+    .featured-ai-option .choice-content .ai-select-action {
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: var(--gold);
+        color: #181108;
+        font-weight: 800;
+        text-align: center;
+    }
+
+    .featured-ai-option.selected .choice-content .ai-select-action {
+        background: #e7f7e9;
+        color: #21572c;
+    }
+
+    @media (max-width: 760px) {
+        .featured-ai-option {
+            grid-template-columns: minmax(0, 1fr);
+            grid-column: 1 / -1;
+        }
+
+        .featured-ai-option .choice-content {
+            padding: 16px;
+        }
+    }
 </style>
 
 <script>
@@ -1502,10 +1621,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const aiCode = "photobooth-ia";
     const aiCard = document.querySelector('.selectable-image[data-value="photobooth-ia"]');
     const photoGroups = Array.from(document.querySelectorAll(".quantity-line-option[data-ai]"));
-    if (aiCard && Number(aiCard.dataset.position) > 0) {
-        const grid = aiCard.parentElement;
-        grid.insertBefore(aiCard, grid.children[Number(aiCard.dataset.position) - 1] || null);
-    }
     const heureValue = document.getElementById("heureValue");
 
     const typePersonne = document.getElementById("id_personne");
@@ -1526,12 +1641,6 @@ document.addEventListener("DOMContentLoaded", function () {
     function getSelectedProductValues() {
         return getSelectedProducts().map(function (card) {
             return card.dataset.value;
-        });
-    }
-
-    function getSelectedProductTitles() {
-        return getSelectedProducts().map(function (card) {
-            return card.dataset.title || card.dataset.value;
         });
     }
 
@@ -1819,7 +1928,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function updateSummary() {
         updatePhotoSources();
-        const productTitles = getSelectedProductTitles();
+        const aiSelected = Boolean(aiCard?.classList.contains("selected"));
+        const productTitles = getSelectedProducts()
+            .filter(card => card.dataset.value !== aiCode)
+            .map(card => card.dataset.title || card.dataset.value);
         productTitles.push(...getStandaloneProducts().map(card => card.dataset.title));
         if (panelSelected?.checked) {
             productTitles.push("Panneau XXL × " + panelQuantity.value);
@@ -1827,7 +1939,9 @@ document.addEventListener("DOMContentLoaded", function () {
         const optionTitles = getSelectedOptionCards().map(card => card.dataset.title);
         const quantityOptions = getQuantityOptionsForSummary();
 
-        summaryProducts.textContent = productTitles.length > 0 ? productTitles.join(" + ") : "À choisir";
+        if (aiSelected && productTitles.length) optionTitles.unshift(aiCard.dataset.title);
+        summaryProducts.textContent = productTitles.length ? productTitles.join(" + ")
+            : aiSelected ? aiCard.dataset.title + " seul" : "À choisir";
         summaryDuration.textContent = heureRange.disabled ? "À définir" : heureRange.value + " h";
 
         const allOptions = quantityOptions.concat(optionTitles);
@@ -1840,7 +1954,11 @@ document.addEventListener("DOMContentLoaded", function () {
         document.querySelectorAll(".general-option").forEach(function (card) {
             card.setAttribute("aria-pressed", String(card.classList.contains("selected")));
         });
-        if (aiCard) aiCard.setAttribute("aria-pressed", String(aiCard.classList.contains("selected")));
+        if (aiCard) {
+            aiCard.setAttribute("aria-pressed", String(aiSelected));
+            aiCard.querySelector(".ai-select-action").textContent = aiSelected
+                ? "✓ Ajouté — retirer" : "Ajouter le Photobooth IA";
+        }
         updateSelectedInputs();
     }
 
@@ -1982,6 +2100,12 @@ document.addEventListener("DOMContentLoaded", function () {
             document.querySelectorAll(".selectable-image").forEach(function (card) {
                 card.classList.toggle("selected", requestedProducts.includes(card.dataset.value));
             });
+        }
+
+        // L'IA est affichée dans les options, mais reste une prestation dans le CRM.
+        // Conserver l'ancien lien ?prestations=photobooth-ia et accepter ?options=photobooth-ia.
+        if (aiCard && (requestedOptions.includes(aiCode) || requestedStandalone.includes(aiCode))) {
+            aiCard.classList.add("selected");
         }
 
         if (requestedOptions.length > 0) {
