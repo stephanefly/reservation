@@ -437,7 +437,6 @@
                 </button>
             </div>
 
-            <p style="font-size:12px;color:#dedede;">Pour sécuriser votre demande, vos informations seront enregistrées au moment de la vérification. Vous pourrez ensuite les modifier avant l'envoi final.</p>
             <p class="form-message" id="formMessage"></p>
         </main>
 
@@ -467,15 +466,6 @@
 </form>
 
 {% include 'app/partials/template_ai.html' %}
-
-<div class="contact-info-v2">
-    <p>
-        Pour une demande spécifique, contactez-nous au
-        <a href="tel:0699733998">0699733998</a>
-        ou par mail à
-        <a href="mailto:contact@myselfiebooth-paris.fr">contact@myselfiebooth-paris.fr</a>.
-    </p>
-</div>
 
 <style>
     :root {
@@ -597,8 +587,7 @@
     }
 
     .wizard-card,
-    .summary-card,
-    .contact-info-v2 {
+    .summary-card {
         background: linear-gradient(145deg, #151515, #050505);
         border: 1px solid rgba(244, 220, 127, 0.35);
         border-radius: 24px;
@@ -1250,24 +1239,6 @@
         font-size: 14px;
         color: rgba(255, 255, 255, 0.88);
     }
-    .contact-info-v2 {
-        width: min(1220px, calc(100% - 24px));
-        margin: 4px auto 12px;
-        padding: 16px;
-        color: #eeeeee;
-        text-align: center;
-    }
-
-    .contact-info-v2 p {
-        margin: 0;
-    }
-
-    .contact-info-v2 a {
-        color: var(--gold-soft);
-        font-weight: 900;
-        text-decoration: none;
-    }
-
     @media (min-width: 720px) {
         .included-pill-grid {
             grid-template-columns: repeat(4, 1fr);
