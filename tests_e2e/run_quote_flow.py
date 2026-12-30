@@ -146,6 +146,7 @@ def run_browser(base_url):
             page.locator("#crm-analytics-accept").click()
             assert analytics_events() == ["page_view"]
             assert page.goto(base_url + "/").ok
+            assert page.locator("#client_how_find").input_value() == ""
             assert analytics_events() == ["page_view"]
             assert google_tag_requests
             audio = page.get_by_role("button", name="Livre d’or audio")
@@ -190,6 +191,7 @@ def run_browser(base_url):
             }
             for name, value in fields.items():
                 page.locator("#id_" + name).fill(value)
+            page.locator("#client_how_find").select_option("INSTAGRAM")
             page.locator("#submitStep").click()
             page.locator("#btn-confirm").wait_for()
             assert not ADMIN_MESSAGES
@@ -197,6 +199,7 @@ def run_browser(base_url):
 
             # Vérifier que le retour ne perd pas la quantité choisie.
             page.locator(".btn-edit-custom").click()
+            assert page.locator("#client_how_find").input_value() == "INSTAGRAM"
             assert page.locator("#panneaux_xxl").input_value() == "4"
             assert page.locator("#avec_panneaux").is_checked()
             assert page.locator('.selectable-image[data-value="Photobooth"]').evaluate(
@@ -320,7 +323,8 @@ def run_browser(base_url):
             assert ai_card.locator("img").get_attribute("src").endswith("photobooth-ia-mariage.webp")
             assert ai_card.bounding_box()["width"] >= 0.95 * page.locator(".general-options-list").bounding_box()["width"]
             assert page.locator("#selectedImages").input_value() == "photobooth-ia"
-            assert page.goto(base_url + "/?options=photobooth-ia").ok
+            assert page.goto(base_url + "/?source=site-internet&options=photobooth-ia").ok
+            assert page.locator("#client_how_find").input_value() == "SITE INTERNET"
             assert ai_card.get_attribute("aria-pressed") == "true"
             assert page.locator("#selectedImages").input_value() == "photobooth-ia"
             assert page.locator("#selectedOption").input_value() == ""
@@ -340,6 +344,7 @@ def run_browser(base_url):
             page.locator("#submitStep").click()
             page.locator("#btn-confirm").wait_for()
             assert "Photos : Photobooth IA" in page.locator("body").inner_text()
+            assert "SITE INTERNET" in page.locator("body").inner_text()
             before_mail, before_alert = len(MESSAGES), len(ADMIN_MESSAGES)
             page.locator("#btn-confirm").click()
             page.wait_for_url("**/remerciement/")
