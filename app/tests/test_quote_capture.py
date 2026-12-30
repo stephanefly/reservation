@@ -69,6 +69,34 @@ class QuoteCaptureTests(TestCase):
              patch.object(frontend_module, "process_instant_quote", return_value=False):
             return confirmation(request)
 
+    def test_website_source_prefills_quote_form(self):
+        for url, headers in (
+            ("/?source=site-internet", {}),
+            ("/", {"HTTP_REFERER": "https://myselfiebooth-paris.fr/"}),
+            ("/", {"HTTP_REFERER": "https://www.myselfiebooth-paris.fr/photobooth-ia/"}),
+        ):
+            with self.subTest(url=url, headers=headers):
+                request = self.factory.get(url, **headers)
+                request.session = {}
+                response = demande_devis(request)
+                self.assertContains(response, 'value="SITE INTERNET" selected')
+
+    def test_direct_or_external_source_has_no_default_instagram(self):
+        for headers in ({}, {"HTTP_REFERER": "https://myselfiebooth-paris.fr.example.com/"}):
+            with self.subTest(headers=headers):
+                request = self.factory.get("/", **headers)
+                request.session = {}
+                response = demande_devis(request)
+                self.assertContains(response, 'value="" disabled selected')
+                self.assertNotContains(response, 'value="INSTAGRAM" selected')
+
+    def test_website_source_does_not_override_previous_choice(self):
+        request = self.factory.get("/?source=site-internet")
+        request.session = {"demande_devis_data": {"client_how_find": "LINKEDIN"}}
+        response = demande_devis(request)
+        self.assertContains(response, 'value="LINKEDIN" selected')
+        self.assertNotContains(response, 'value="SITE INTERNET" selected')
+
     def test_first_step_persists_single_lead_before_second_confirmation(self):
         response = self.first_step()
         self.assertEqual(response.status_code, 200)
