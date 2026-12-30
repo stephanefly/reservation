@@ -3,6 +3,7 @@ import logging
 import secrets
 from datetime import date
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -148,6 +149,19 @@ def demande_devis(request):
     form_data = request.session.get('demande_devis_data', {})
     initial_data = QueryDict(mutable=True)
     initial_data.update(form_data)
+    if not initial_data.get('client_how_find'):
+        # Le paramètre explicite fonctionne même si le navigateur supprime le référent.
+        from_website = request.GET.get('source') == 'site-internet'
+        if not from_website:
+            try:
+                referrer = urlsplit(request.META.get('HTTP_REFERER', ''))
+                from_website = referrer.scheme == 'https' and referrer.hostname in {
+                    'myselfiebooth-paris.fr', 'www.myselfiebooth-paris.fr',
+                }
+            except ValueError:
+                from_website = False
+        if from_website:
+            initial_data['client_how_find'] = 'SITE INTERNET'
     initial_data['today_date'] = today_date_str
     initial_data['date_dans_deux_ans'] = date_dans_deux_ans_str
 

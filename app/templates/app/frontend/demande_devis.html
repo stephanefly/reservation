@@ -399,8 +399,8 @@
                     <div class="field-block">
                         <label for="client_how_find" class="form-label">Comment nous avez-vous trouvé ?</label>
                         <select class="form-select" id="client_how_find" name="client_how_find" required>
-                            <option value="" disabled>Sélectionner</option>
-                            <option value="INSTAGRAM" {% if form.client_how_find == 'INSTAGRAM' or not form.client_how_find %}selected{% endif %}>Instagram</option>
+                            <option value="" disabled {% if not form.client_how_find %}selected{% endif %}>Sélectionner</option>
+                            <option value="INSTAGRAM" {% if form.client_how_find == 'INSTAGRAM' %}selected{% endif %}>Instagram</option>
                             <option value="LINKEDIN" {% if form.client_how_find == 'LINKEDIN' %}selected{% endif %}>LinkedIn</option>
                             <option value="SITE INTERNET" {% if form.client_how_find == 'SITE INTERNET' %}selected{% endif %}>Site internet</option>
                             <option value="LEBONCOIN" {% if form.client_how_find == 'LEBONCOIN' %}selected{% endif %}>Leboncoin</option>
